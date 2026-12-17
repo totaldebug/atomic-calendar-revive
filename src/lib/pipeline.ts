@@ -265,10 +265,14 @@ export async function fetchRawEvents(
 ): Promise<{ raw: any[]; failed: FailedEvent[] }> {
 	const dateFormat = 'YYYY-MM-DDTHH:mm:ss';
 	const startTime = range.start.startOf('day').format(dateFormat);
-	const raw: any[] = [];
+	// Collect results per entity index so the raw list follows the order of
+	// config.entities, not the order in which the API calls happen to resolve.
+	// hideDuplicates keeps the first occurrence, so a stable order is required
+	// for it to pick the same calendar on every refresh.
+	const rawByEntity: any[][] = [];
 	const failed: FailedEvent[] = [];
 
-	const promises = config.entities.map((entity: any) => {
+	const promises = config.entities.map((entity: any, index: number) => {
 		const entityObj = typeof entity === 'string' ? { entity } : entity;
 		const calendarEntity = entityObj.entity;
 		const daysToShow = entityObj.maxDaysToShow === 0 ? 0 : entityObj.maxDaysToShow - 1;
@@ -289,7 +293,7 @@ export async function fetchRawEvents(
 					// EventClass only receives the state object, not hass itself.
 					event.hassEntityName = computeEntityName(hass, hass.states[calendarEntity], entityObj.name);
 				}
-				raw.push(...events);
+				rawByEntity[index] = events;
 			})
 			.catch((error: unknown) => {
 				failed.push({ name: entityObj.name || calendarEntity, error });
@@ -297,6 +301,7 @@ export async function fetchRawEvents(
 	});
 
 	await Promise.all(promises);
+	const raw = rawByEntity.flatMap((events) => events ?? []);
 	return { raw, failed };
 }
 

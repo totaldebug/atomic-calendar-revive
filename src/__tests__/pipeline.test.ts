@@ -486,6 +486,30 @@ describe('fetchRawEvents: API fetch window', () => {
 		expect(calls[0]).toContain(`start=${expectedStart}`);
 	});
 
+	test('raw events follow config.entities order regardless of response order', async () => {
+		const first = { ...ENTITY, entity: 'calendar.first' };
+		const second = { ...ENTITY, entity: 'calendar.second' };
+		const cfg = makeConfig({ entities: [first, second] });
+		const hass = {
+			// The first calendar answers later than the second one.
+			callApi: vi.fn((_method: string, url: string) =>
+				url.startsWith('calendars/calendar.first')
+					? new Promise((resolve) => setTimeout(() => resolve([{ summary: 'A' }]), 50))
+					: Promise.resolve([{ summary: 'B' }]),
+			),
+			states: {},
+		};
+
+		const pending = fetchRawEvents(hass, cfg, range, 'Event');
+		await vi.advanceTimersByTimeAsync(50);
+		const { raw } = await pending;
+
+		expect(raw.map((e: { calendarEntity: string }) => e.calendarEntity)).toEqual([
+			'calendar.first',
+			'calendar.second',
+		]);
+	});
+
 	test('entity without maxDaysToShow uses full range in any mode', async () => {
 		const cfg = makeConfig({ entities: [{ ...ENTITY }] });
 
