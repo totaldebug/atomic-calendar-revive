@@ -30,6 +30,7 @@ The Configuration editor supports the following locales:
 ========= ===========
  Locale    Language
 ========= ===========
+ ar        Arabic
  ca        Catalan
  cs        Czech
  da        Danish
@@ -54,6 +55,7 @@ The card date information supports the following locales:
 ========= ==============================
  Locale    Language
 ========= ==============================
+ ar        Arabic
  ca        Catalan
  cs        Czech
  da        Danish

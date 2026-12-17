@@ -1,3 +1,4 @@
+import 'dayjs/locale/ar';
 import 'dayjs/locale/ca';
 import 'dayjs/locale/cs';
 import 'dayjs/locale/da';

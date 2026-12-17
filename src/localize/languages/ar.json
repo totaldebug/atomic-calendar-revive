@@ -1,0 +1,125 @@
+{
+	"common": {
+		"version": "الإصدار",
+		"show_warning": "إظهار التحذير",
+		"error": "خطأ",
+		"description": "بطاقة تقويم متقدمة لـ Home Assistant مع Lovelace.",
+		"fullDayEventText": "طوال اليوم",
+		"untilText": "حتى",
+		"noEventText": "لا توجد أحداث",
+		"noEventsForNextDaysText": "لا توجد أحداث في الأيام القليلة القادمة",
+		"hiddenEventText": "أحداث مخفية",
+		"today": "اليوم",
+		"tomorrow": "غدًا"
+	},
+	"ui": {
+		"common": {
+			"previous": "السابق",
+			"next": "التالي",
+			"week": "الأسبوع"
+		}
+	},
+	"errors": {
+		"invalid_configuration": "إعدادات غير صالحة",
+		"update_card": "تعذر تحميل التقويم من مكوّن Home Assistant",
+		"no_entities": "لم تحدد أي كيانات"
+	},
+	"required": {
+		"name": "مطلوب",
+		"secondary": "الخيارات المطلوبة لكي تعمل هذه البطاقة"
+	},
+	"main": {
+		"name": "الخيارات الرئيسية",
+		"secondary": "خيارات تنطبق على البطاقة كلها",
+		"fields": {
+			"name": "الاسم",
+			"showColors": "إظهار الألوان",
+			"maxDaysToShow": "أقصى عدد من الأيام المعروضة",
+			"showLocation": "إظهار أيقونة الموقع",
+			"showLoader": "إظهار حركة التحميل",
+			"showDate": "إظهار التاريخ على البطاقة",
+			"showDeclined": "إظهار الأحداث المرفوضة",
+			"sortBy": "الترتيب حسب",
+			"allDayBottom": "إظهار أحداث اليوم الكامل في الأسفل",
+			"hideFinishedEvents": "إخفاء الأحداث المنتهية",
+			"dateFormat": "تنسيق التاريخ",
+			"defaultMode": "الوضع الافتراضي",
+			"linkTarget": "هدف الرابط",
+			"refreshInterval": "فاصل التحديث",
+			"showRelativeTime": "إظهار الوقت النسبي",
+			"firstDayOfWeek": "أول يوم في الأسبوع",
+			"cardHeight": "ارتفاع البطاقة",
+			"hideDuplicates": "إخفاء المكرر",
+			"showMultiDay": "تقسيم الأحداث متعددة الأيام",
+			"showMultiDayEventParts": "إظهار أجزاء الأحداث متعددة الأيام",
+			"eventTitle": "تعيين عنوان للأحداث بلا عنوان",
+			"compactMode": "تفعيل الوضع المضغوط",
+			"titleLength": "أقصى طول للعنوان (0 بلا حد)",
+			"descLength": "أقصى طول للوصف (0 بلا حد)",
+			"showAllDayEvents": "إظهار أحداث اليوم الكامل",
+			"offsetHeaderDate": "إزاحة تاريخ الترويسة",
+			"startDaysAhead": "الأحداث بدءًا من `x` يوم من اليوم",
+			"showPastDaysOfWeek": "بدء النافذة من أول الأسبوع الحالي"
+		}
+	},
+	"event": {
+		"name": "وضع الأحداث",
+		"secondary": "خيارات خاصة بوضع الأحداث",
+		"fields": {
+			"showCurrentEventLine": "إظهار خط قبل الحدث؟",
+			"showProgressBar": "إظهار شريط التقدم؟",
+			"showMonth": "إظهار الشهر؟",
+			"showDescription": "إظهار الوصف؟",
+			"disableEventLink": "تعطيل الروابط في عنوان الحدث؟",
+			"disableLocationLink": "تعطيل روابط الموقع؟",
+			"showNoEventsForToday": "إظهار عدم وجود أحداث اليوم؟",
+			"showFullDayProgress": "إظهار تقدم أحداث اليوم الكامل؟",
+			"untilText": "نص \"حتى\":",
+			"noEventText": "نص عدم وجود أحداث اليوم:",
+			"noEventsForNextDaysText": "نص عدم وجود أحداث في الأيام القليلة القادمة:",
+			"fullDayEventText": "نص حدث اليوم الكامل:",
+			"showEventIcon": "إظهار أيقونة الحدث",
+			"showHiddenText": "إظهار نص الأحداث المخفية؟",
+			"hiddenEventText": "نص الأحداث المخفية:",
+			"showCalendarName": "إظهار اسم التقويم",
+			"showWeekNumber": "إظهار أرقام الأسابيع",
+			"showEventDate": "إظهار تاريخ الأحداث",
+			"showDatePerEvent": "إظهار التاريخ بجانب كل حدث",
+			"showTimeRemaining": "إظهار الوقت المتبقي",
+			"showAllDayHours": "إظهار نص حدث اليوم الكامل",
+			"hoursOnSameLine": "إظهار الساعات في سطر الحدث",
+			"eventDateFormat": "تنسيق تاريخ الحدث",
+			"showTodayTomorrow": "إظهار تسميتي اليوم وغدًا؟"
+		}
+	},
+	"calendar": {
+		"name": "وضع التقويم",
+		"secondary": "خيارات خاصة بوضع التقويم",
+		"fields": {
+			"showLastCalendarWeek": "إظهار آخر أسبوع في التقويم",
+			"disableCalEventLink": "تعطيل رابط حدث التقويم",
+			"disableCalLocationLink": "تعطيل رابط موقع التقويم",
+			"calShowDescription": "إظهار الوصف",
+			"disableCalLink": "تعطيل رابط التقويم"
+		}
+	},
+	"planner": {
+		"name": "وضع المخطِّط",
+		"secondary": "خيارات خاصة بوضع المخطِّط",
+		"fields": {
+			"plannerDaysToShow": "الأيام المعروضة",
+			"plannerRollingWeek": "أسبوع متجدد (يبدأ اليوم)"
+		}
+	},
+	"appearance": {
+		"name": "المظهر",
+		"secondary": "تخصيص الألوان وغيرها",
+		"main": {
+			"name": "الرئيسي",
+			"secondary": "إعدادات الألوان العامة"
+		},
+		"fields": {
+			"dimFinishedEvents": "تعتيم الأحداث المنتهية؟"
+		}
+	}
+}
