@@ -39,6 +39,8 @@ describe('editor schemas', () => {
 		expect(getCalendarSchema().find((field) => field.name === 'calShowDescription')?.label).toBe(
 			'Beschreibung anzeigen?',
 		);
-		expect(getAppearanceSchema().find((field) => field.name === 'dimFinishedEvents')?.label).toBeDefined();
+		expect(getAppearanceSchema().find((field) => field.name === 'dimFinishedEvents')?.label).toBe(
+			'Erledigte Einträge blasser anzeigen?',
+		);
 	});
 });

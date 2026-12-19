@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import { LitElement, TemplateResult, css, html } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
+import memoizeOne from 'memoize-one';
 
 import { fireEvent } from './common/fire-event';
 import defaults from './defaults';
@@ -87,10 +88,10 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 		this._helpers = await (window as any).loadCardHelpers();
 	}
 
-	private _computeSchema(schema: any[]) {
+	private _computeSchema(schema: any[], lang: string) {
+		const weekdays = dayjs().locale(lang.toLowerCase()).localeData().weekdays();
 		return schema.map((field) => {
 			if (field.name === 'firstDayOfWeek') {
-				const weekdays = dayjs.weekdays();
 				const options = weekdays.map((day, index) => ({
 					value: index,
 					label: day,
@@ -109,16 +110,25 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 		});
 	}
 
+	private _getSchemas = memoizeOne((lang: string) => ({
+		main: this._computeSchema(getMainSchema(), lang),
+		event: getEventSchema(),
+		calendar: getCalendarSchema(),
+		planner: getPlannerSchema(),
+		appearance: getAppearanceSchema(),
+	}));
+
 	protected render(): TemplateResult | void {
 		if (!this.hass || !this._helpers) {
 			return html``;
 		}
 
 		// Make the configured language and hass object available to localize()
-		// and dayjs before schemas and labels are built.
+		// before schemas and labels are built.
 		setHass(this.hass);
 		setLanguage(this._config?.language);
-		dayjs.locale(getActiveLanguage().toLowerCase());
+		const lang = getActiveLanguage();
+		const schemas = this._getSchemas(lang);
 
 		return html`
 			<div class="card-config">
@@ -141,7 +151,7 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 						<ha-form
 							.hass=${this.hass}
 							.data=${this._config}
-							.schema=${this._computeSchema(getMainSchema())}
+							.schema=${schemas.main}
 							.computeLabel=${this._computeLabel}
 							@value-changed=${this._valueChanged}
 						></ha-form>
@@ -154,7 +164,7 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 						<ha-form
 							.hass=${this.hass}
 							.data=${this._config}
-							.schema=${getEventSchema()}
+							.schema=${schemas.event}
 							.computeLabel=${this._computeLabel}
 							@value-changed=${this._valueChanged}
 						></ha-form>
@@ -167,7 +177,7 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 						<ha-form
 							.hass=${this.hass}
 							.data=${this._config}
-							.schema=${getCalendarSchema()}
+							.schema=${schemas.calendar}
 							.computeLabel=${this._computeLabel}
 							@value-changed=${this._valueChanged}
 						></ha-form>
@@ -180,7 +190,7 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 						<ha-form
 							.hass=${this.hass}
 							.data=${this._config}
-							.schema=${getPlannerSchema()}
+							.schema=${schemas.planner}
 							.computeLabel=${this._computeLabel}
 							@value-changed=${this._valueChanged}
 						></ha-form>
@@ -193,7 +203,7 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 						<ha-form
 							.hass=${this.hass}
 							.data=${this._config}
-							.schema=${getAppearanceSchema()}
+							.schema=${schemas.appearance}
 							.computeLabel=${this._computeLabel}
 							@value-changed=${this._valueChanged}
 						></ha-form>
