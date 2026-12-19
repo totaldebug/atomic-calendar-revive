@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { globalData, setHass, setLanguage } from '../helpers/globals';
-import localize from '../localize/localize';
+import localize, { getActiveLanguage, normaliseLang } from '../localize/localize';
 
 beforeEach(() => {
 	// Reset shared global state between tests.
@@ -53,5 +53,36 @@ describe('localize: language resolution', () => {
 		setLanguage('xx');
 		expect(localize('common.fullDayEventText')).toBe('All Day');
 		expect(warn).toHaveBeenCalled();
+	});
+
+	test('unwraps a JSON-quoted selectedLanguage from localStorage', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		localStorage.setItem('selectedLanguage', '"de"');
+		expect(localize('main.name')).toBe('Haupteinstellungen');
+		expect(getActiveLanguage()).toBe('de');
+		expect(warn).not.toHaveBeenCalled();
+	});
+
+	test('falls back to English when a supported locale is missing a key', () => {
+		setLanguage('de');
+		// de.json has no planner section, so this key must fall back to English
+		// instead of returning the raw key path.
+		expect(localize('planner.name')).toBe('Planner Mode');
+	});
+});
+
+describe('normaliseLang', () => {
+	test('unwraps JSON-quoted and single-quoted values', () => {
+		expect(normaliseLang('"ar"')).toBe('ar');
+		expect(normaliseLang(' "de" ')).toBe('de');
+		expect(normaliseLang("'fr'")).toBe('fr');
+	});
+
+	test('treats empty, null and quoted-null values as unset', () => {
+		expect(normaliseLang('')).toBeUndefined();
+		expect(normaliseLang('   ')).toBeUndefined();
+		expect(normaliseLang('null')).toBeUndefined();
+		expect(normaliseLang('"null"')).toBeUndefined();
+		expect(normaliseLang('"undefined"')).toBeUndefined();
 	});
 });
