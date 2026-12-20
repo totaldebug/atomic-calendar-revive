@@ -1,5 +1,15 @@
 # Changelog
 
+## [10.4.1](https://github.com/totaldebug/atomic-calendar-revive/compare/v10.4.0...v10.4.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* address codebase review findings for bugs, performance, and tooling ([4960006](https://github.com/totaldebug/atomic-calendar-revive/commit/4960006a4a15b50ed24da58b16769d8329834114))
+* address codebase review findings for bugs, performance, and tooling ([c70bac9](https://github.com/totaldebug/atomic-calendar-revive/commit/c70bac9f20f9cc8c779c1bdbc048b087c2304d6d))
+* address Sourcery review comments on sanitization, stale fetches, language, and editor helpers ([5f60980](https://github.com/totaldebug/atomic-calendar-revive/commit/5f609805419034a188515d50e6f69e72c42a746c))
+* block data: and vbscript: URL schemes in HTML sanitizer ([3b3d389](https://github.com/totaldebug/atomic-calendar-revive/commit/3b3d389a85d76ae52a6e421df7efb235c0b5c72e))
+
 ## [10.4.0](https://github.com/totaldebug/atomic-calendar-revive/compare/v10.3.1...v10.4.0) (2026-12-20)
 
 
