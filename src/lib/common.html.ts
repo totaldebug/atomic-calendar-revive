@@ -9,16 +9,11 @@ import { atomicCardConfig } from '../types/config';
 import { HomeAssistant } from '../types/homeassistant';
 import EventClass from './event.class';
 
-export function showCalendarLink(config, selectedMonth) {
+export function showCalendarLink(config: atomicCardConfig, selectedMonth: dayjs.Dayjs) {
 	if (!config.disableCalLink) {
+		const url = `https://calendar.google.com/calendar/r/month/${selectedMonth.format('YYYY')}/${selectedMonth.format('MM')}/1`;
 		return html`<div class="calIconSelector">
-			<ha-icon-button
-				class="cal-link-button"
-				.path=${mdiCalendar}
-				onClick="window.open('https://calendar.google.com/calendar/r/month/${selectedMonth.format(
-					'YYYY',
-				)}/${selectedMonth.format('MM')}/1'), '${config.linkTarget}'"
-			>
+			<ha-icon-button class="cal-link-button" .path=${mdiCalendar} @click=${() => window.open(url, config.linkTarget)}>
 			</ha-icon-button>
 		</div>`;
 	} else {
@@ -28,10 +23,10 @@ export function showCalendarLink(config, selectedMonth) {
 
 export function setNoEventDays(
 	config: atomicCardConfig,
-	singleEvents,
+	singleEvents: EventClass[],
 	customStart?: dayjs.Dayjs,
 	customEnd?: dayjs.Dayjs,
-) {
+): EventClass[] {
 	// Create an array of days to show
 	const daysToShow = config.maxDaysToShow! == 0 ? config.maxDaysToShow! : config.maxDaysToShow! - 1;
 	const initialTime = customStart
@@ -42,19 +37,14 @@ export function setNoEventDays(
 		: dayjs()
 				.add(daysToShow + config.startDaysAhead!, 'day')
 				.endOf('day');
-	const allDates: any = [];
-	for (let q = initialTime; q.isBefore(endTime); q = q.add(1, 'day')) {
-		allDates.push(q);
-	}
-	allDates.map((day) => {
-		let isEvent: boolean = false;
 
-		for (let i = 0; i < singleEvents.length; i++) {
-			if (singleEvents[i].startDateTime.isSame(day, 'day')) {
-				isEvent = true;
-			}
-		}
-		if (!isEvent) {
+	const existingDays = new Set<string>();
+	for (const event of singleEvents) {
+		existingDays.add(event.startDateTime.format('YYYY-MM-DD'));
+	}
+
+	for (let day = initialTime; day.isBefore(endTime); day = day.add(1, 'day')) {
+		if (!existingDays.has(day.format('YYYY-MM-DD'))) {
 			const emptyEv = {
 				eventClass: '',
 				config: '',
@@ -67,7 +57,7 @@ export function setNoEventDays(
 			emptyEvent.isEmpty = true;
 			singleEvents.push(emptyEvent);
 		}
-	});
+	}
 	return singleEvents;
 }
 
@@ -121,13 +111,13 @@ export function getRelativeTimeText(eventStart: dayjs.Dayjs, now: dayjs.Dayjs): 
  * @return {String} [month, day]
  */
 
-export function getCurrDayAndMonth(locale) {
+export function getCurrDayAndMonth(locale: dayjs.Dayjs) {
 	const today = locale.format('LL');
 	return today
 		.replace(locale.format('YYYY'), '') // remove year
 		.replace(/\s\s+/g, ' ') // remove double spaces, if any
 		.trim() // remove spaces from the start and the end
-		.replace(/[??]\./, '') // remove year letter from RU/UK locales
+		.replace(/[гр]\./, '') // remove year letter from RU/UK locales
 		.replace(/de$/, '') // remove year prefix from PT
 		.replace(/b\.$/, '') // remove year prefix from SE
 		.trim() // remove spaces from the start and the end
@@ -141,12 +131,12 @@ export function getCurrDayAndMonth(locale) {
  * @returns TemplateResult containing part count
  */
 export function getMultiDayEventParts(config: atomicCardConfig, event: EventClass) {
-	if (!config.showMultiDayEventParts === true || (event.addDays === false && event.daysLong === undefined)) {
+	if (!config.showMultiDayEventParts || (event.addDays === false && event.daysLong === undefined)) {
 		return;
-	} else if (config.showMultiDayEventParts === true && event.addDays !== false && event.daysLong) {
+	} else if (event.addDays !== false && event.daysLong) {
 		return html`<span class="event-parts">(${event.addDays + 1}/${event.daysLong})</span>`;
-	} else if (config.showMultiDayEventParts === true && event.addDays === false && event.daysLong) {
-		const daysSinceStart = dayjs(event.startTimeToShow).diff(event.startDateTime, 'day');
+	} else if (event.addDays === false && event.daysLong) {
+		const daysSinceStart = event.startTimeToShow.diff(event.startDateTime, 'day');
 
 		return html`<span class="event-parts">(${daysSinceStart + 1}/${event.daysLong})</span>`;
 	} else {
@@ -159,7 +149,7 @@ export function getMultiDayEventParts(config: atomicCardConfig, event: EventClas
  * @param input string input to check for html
  * @returns true/false
  */
-export function isHtml(input) {
+export function isHtml(input: string) {
 	return /<[a-z]+\d?(\s+[\w-]+=("[^"]*"|'[^']*'))*\s*\/?>|&#?\w+;/i.test(input);
 }
 
@@ -289,6 +279,29 @@ export function getCalendarLocationHTML(config: atomicCardConfig, event: EventCl
 	}
 }
 
+/**
+ * Strips dangerous elements and attributes from HTML calendar descriptions
+ * before rendering via unsafeHTML.
+ */
+export function sanitizeHtml(input: string): string {
+	if (typeof DOMParser === 'undefined') {
+		return input;
+	}
+	const parser = new DOMParser();
+	const doc = parser.parseFromString(input, 'text/html');
+	doc.querySelectorAll('script, iframe, object, embed, style, link, meta').forEach((el) => el.remove());
+	doc.body.querySelectorAll('*').forEach((el) => {
+		for (const attr of Array.from(el.attributes)) {
+			const name = attr.name.toLowerCase();
+			const value = attr.value.trim().toLowerCase();
+			if (name.startsWith('on') || ((name === 'href' || name === 'src') && value.startsWith('javascript:'))) {
+				el.removeAttribute(attr.name);
+			}
+		}
+	});
+	return doc.body.innerHTML;
+}
+
 export function getDescription(config: atomicCardConfig, event: EventClass) {
 	const showDescription = event.entityConfig.showDescription ?? config.showDescription;
 	if (showDescription && event.description) {
@@ -297,10 +310,8 @@ export function getDescription(config: atomicCardConfig, event: EventClass) {
 			if (config.descLength) {
 				description = truncateHtml(event.description, config.descLength);
 			}
-			description = unsafeHTML(description);
-		}
-
-		if (!isHtml(event.description) && config.descLength && event.description.length >= config.descLength) {
+			description = unsafeHTML(sanitizeHtml(description));
+		} else if (config.descLength && event.description.length > config.descLength) {
 			description = html`${event.description.slice(0, config.descLength)}`;
 		}
 		return html`<div class="event-right">
@@ -325,13 +336,12 @@ export function getCalendarDescriptionHTML(config: atomicCardConfig, event: Even
 			if (config.descLength) {
 				description = truncateHtml(event.description, config.descLength);
 			}
-			description = unsafeHTML(description);
-		}
-		if (!isHtml(event.description) && config.descLength && event.description.length > config.descLength) {
+			description = unsafeHTML(sanitizeHtml(description));
+		} else if (config.descLength && event.description.length > config.descLength) {
 			description = event.description.slice(0, config.descLength);
 		}
 		return html`<div class="calDescription">- ${description}</div>`;
 	} else {
-		return html`;`;
+		return html``;
 	}
 }

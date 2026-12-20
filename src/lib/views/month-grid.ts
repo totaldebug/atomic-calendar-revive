@@ -27,7 +27,6 @@ export interface GridSlot {
 	cellHighlightClass?(day: CalendarDay): string;
 	cellInnerClass?: string;
 	renderAfter?(): TemplateResult;
-	onMonthLoaded?(month: CalendarDay[]): void;
 }
 
 function buildEmptyMonth(config: atomicCardConfig, selectedMonth: dayjs.Dayjs): CalendarDay[] {
@@ -54,7 +53,10 @@ export class MonthGrid {
 	private hass!: HomeAssistant;
 	private config!: atomicCardConfig;
 
-	constructor(private host: ICardHost) {}
+	constructor(
+		private host: ICardHost,
+		private onMonthLoaded?: (month: CalendarDay[]) => void,
+	) {}
 
 	get currentMonth(): dayjs.Dayjs {
 		return this.selectedMonth;
@@ -78,17 +80,25 @@ export class MonthGrid {
 
 		try {
 			const month = buildEmptyMonth(config, this.selectedMonth);
+			const dayByKey = new Map<string, CalendarDay>();
+			for (const day of month) {
+				dayByKey.set(day.date.format('YYYY-MM-DD'), day);
+			}
 			const { raw } = await fetchRawEvents(hass, config, { start: month[0].date, end: month[41].date }, 'Calendar');
 			const [events] = processEvents(raw, config, 'Calendar');
-			for (const day of month) {
-				for (const event of events) {
-					if (event.startDateTime.isSame(day.date, 'day')) {
-						day.allEvents.push(event);
-					}
+			for (const event of events) {
+				const bucket = dayByKey.get(event.startDateTime.format('YYYY-MM-DD'));
+				if (bucket) {
+					bucket.allEvents.push(event);
 				}
 			}
 			this.month = month;
 			this.refreshNeeded = false;
+			if (this.onMonthLoaded && this.month.length === 42) {
+				this.onMonthLoaded(this.month);
+			}
+		} catch (error) {
+			console.error(error);
 		} finally {
 			this.isUpdating = false;
 			this.host.setLoading(false);
@@ -103,16 +113,13 @@ export class MonthGrid {
 	}
 
 	render(slot: GridSlot): TemplateResult {
-		if (slot.onMonthLoaded && this.month.length === 42) {
-			slot.onMonthLoaded(this.month);
-		}
-
 		const firstDayOfWeek = this.config.firstDayOfWeek ?? 1;
 		const days = dayjs.weekdaysMin(false);
 		const weekDays = [...days.slice(firstDayOfWeek), ...days.slice(0, firstDayOfWeek)];
 		const dayHeaders = weekDays.map((day) => html`<th class="cal">${day}</th>`);
 
 		const compactClass = this.config.compactMode ? 'compact' : '';
+		const today = dayjs();
 
 		return html`
 			<div class="month-grid ${compactClass}">
@@ -125,7 +132,7 @@ export class MonthGrid {
 							</tr>
 						</thead>
 						<tbody>
-							${this.renderRows(slot)}
+							${this.renderRows(slot, today)}
 						</tbody>
 					</table>
 				</div>
@@ -152,18 +159,17 @@ export class MonthGrid {
 		</div>`;
 	}
 
-	private renderRows(slot: GridSlot): TemplateResult[] {
+	private renderRows(slot: GridSlot, today: dayjs.Dayjs): TemplateResult[] {
 		if (this.month.length < 42) return [];
 
-		const showLastRow =
-			this.config.showLastCalendarWeek || dayjs(this.month[35].date).isSame(this.selectedMonth, 'month');
+		const showLastRow = this.config.showLastCalendarWeek || this.month[35].date.isSame(this.selectedMonth, 'month');
 
 		const rows: TemplateResult[] = [];
 		let batch: TemplateResult[] = [];
 
 		this.month.forEach((day, i) => {
 			if (i >= 35 && !showLastRow) return;
-			batch.push(this.renderCell(day, i, slot));
+			batch.push(this.renderCell(day, i, slot, today));
 			if (i % 7 === 6) {
 				rows.push(
 					html`<tr class="cal">
@@ -184,21 +190,14 @@ export class MonthGrid {
 		return rows;
 	}
 
-	private renderCell(day: CalendarDay, i: number, slot: GridSlot): TemplateResult {
-		const dayDate = dayjs(day.date);
-		const isToday = dayDate.isSame(dayjs(), 'day');
+	private renderCell(day: CalendarDay, i: number, slot: GridSlot, today: dayjs.Dayjs): TemplateResult {
+		const dayDate = day.date;
+		const isToday = dayDate.isSame(today, 'day');
 		const differentMonthClass = dayDate.isSame(this.selectedMonth, 'month') ? '' : 'differentMonth';
 		const weekendClass = dayDate.isoWeekday() === 6 ? 'weekendSat' : dayDate.isoWeekday() === 7 ? 'weekendSun' : '';
 		const todayClass = isToday ? 'currentDay' : '';
 		const showWeek = !!this.config.showWeekNumber && i % 7 === 0;
-		const weekNumber = showWeek
-			? html`<div
-					class="cal-week-number"
-					style="position: absolute; top: 0px; left: 0px; background-color: #757575; color: #ffffff; font-size: 0.75em; padding: 2px 5px; font-weight: bold;"
-				>
-					W${dayDate.week()}
-				</div>`
-			: html``;
+		const weekNumber = showWeek ? html`<div class="cal-week-number">W${dayDate.week()}</div>` : html``;
 
 		const highlightClass = slot.cellHighlightClass?.(day) ?? '';
 		const innerClass = slot.cellInnerClass ? ` ${slot.cellInnerClass}` : '';

@@ -6,11 +6,8 @@ import { nodeResolve } from '@rollup/plugin-node-resolve';
 import terser from '@rollup/plugin-terser';
 import typescript from '@rollup/plugin-typescript';
 
-const plugins = [
-	nodeResolve({
-		jsnext: true,
-		main: true,
-	}),
+export const basePlugins = [
+	nodeResolve(),
 	eslint(),
 	commonjs(),
 	typescript({ tsconfig: './tsconfig.json', sourceMap: false }),
@@ -39,7 +36,6 @@ const plugins = [
 			'@babel/plugin-transform-template-literals',
 		],
 	}),
-	terser(),
 ];
 
 export default {
@@ -53,7 +49,7 @@ export default {
 	watch: {
 		clearScreen: false,
 	},
-	plugins: [...plugins],
+	plugins: [...basePlugins, terser()],
 	onwarn: function (warning, handler) {
         if (warning.code === 'THIS_IS_UNDEFINED') {
             return;

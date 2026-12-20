@@ -47,7 +47,7 @@ export default {
 
 	eventTitleColor: 'var(--primary-text-color)', //Event title settings (center top), if no custom color set
 
-	locationIconColor: 'rgb(--primary-text-color)', //Location link settings (right side)
+	locationIconColor: 'var(--primary-text-color)', //Location link settings (right side)
 	locationTextSize: 90,
 
 	// finished events settings

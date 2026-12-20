@@ -45,10 +45,10 @@ function getEventModeStart(config: atomicCardConfig): dayjs.Dayjs {
 
 // ─── Filters ──────────────────────────────────────────────────────────────────
 
-function passesAllDayBeforeWindow(e: EventClass, config: atomicCardConfig, mode: Mode): boolean {
+function passesAllDayBeforeWindow(e: EventClass, eventModeStart: dayjs.Dayjs, mode: Mode): boolean {
 	if (mode === 'Calendar') return true;
 	if (!e.isAllDayEvent) return true;
-	return !e.endDateTime.isBefore(getEventModeStart(config));
+	return !e.endDateTime.isBefore(eventModeStart);
 }
 
 function passesDeclined(e: EventClass, config: atomicCardConfig): boolean {
@@ -59,34 +59,53 @@ function passesAllDayHidden(e: EventClass, config: atomicCardConfig): boolean {
 	return config.showAllDayEvents !== false || !e.isAllDayEvent;
 }
 
-function passesRegexField(value: string | undefined, pattern: string | undefined, mode: 'block' | 'allow'): boolean {
+function getCompiledRegex(cache: Map<string, RegExp>, pattern: string): RegExp {
+	let regex = cache.get(pattern);
+	if (!regex) {
+		regex = new RegExp(pattern, 'i');
+		cache.set(pattern, regex);
+	}
+	return regex;
+}
+
+function passesRegexField(
+	value: string | undefined,
+	pattern: string | undefined,
+	mode: 'block' | 'allow',
+	regexCache: Map<string, RegExp>,
+): boolean {
 	if (!pattern || !value) return true;
-	const regex = new RegExp(pattern, 'i');
-	const match = regex.test(value);
+	const match = getCompiledRegex(regexCache, pattern).test(value);
 	return mode === 'block' ? !match : match;
 }
 
-function passesBlocklist(e: EventClass): boolean {
-	return passesRegexField(e.rawTitle, e.entityConfig.blocklist, 'block');
+function passesBlocklist(e: EventClass, regexCache: Map<string, RegExp>): boolean {
+	return passesRegexField(e.rawTitle, e.entityConfig.blocklist, 'block', regexCache);
 }
 
-function passesBlocklistLocation(e: EventClass): boolean {
-	return passesRegexField(e.location, e.entityConfig.blocklistLocation, 'block');
+function passesBlocklistLocation(e: EventClass, regexCache: Map<string, RegExp>): boolean {
+	return passesRegexField(e.location, e.entityConfig.blocklistLocation, 'block', regexCache);
 }
 
-function passesAllowlist(e: EventClass): boolean {
+function passesAllowlist(e: EventClass, regexCache: Map<string, RegExp>): boolean {
 	const pattern = e.entityConfig.allowlist;
 	if (!pattern || !e.rawTitle) return true;
-	return passesRegexField(e.rawTitle, pattern, 'allow');
+	return passesRegexField(e.rawTitle, pattern, 'allow', regexCache);
 }
 
-function passesAllowlistLocation(e: EventClass): boolean {
+function passesAllowlistLocation(e: EventClass, regexCache: Map<string, RegExp>): boolean {
 	const pattern = e.entityConfig.allowlistLocation;
 	if (!pattern || !e.location) return true;
-	return passesRegexField(e.location, pattern, 'allow');
+	return passesRegexField(e.location, pattern, 'allow', regexCache);
 }
 
-function passesMaxDaysWindow(e: EventClass, config: atomicCardConfig, mode: Mode): boolean {
+function passesMaxDaysWindow(
+	e: EventClass,
+	config: atomicCardConfig,
+	mode: Mode,
+	eventModeStart: dayjs.Dayjs,
+	plannerRange?: DateRange,
+): boolean {
 	if (mode === 'Calendar') return true;
 
 	const entityMaxDaysToShow = e.entityConfig.maxDaysToShow;
@@ -95,11 +114,11 @@ function passesMaxDaysWindow(e: EventClass, config: atomicCardConfig, mode: Mode
 	if (effective === undefined || effective <= 0) return true;
 
 	const daysToShow = effective - 1;
-	let endLimit = getEventModeStart(config).add(daysToShow, 'day').endOf('day');
+	let endLimit = eventModeStart.add(daysToShow, 'day').endOf('day');
 
-	if (mode === 'Planner') {
-		const { start, end } = getPlannerDateRange(config);
-		endLimit = entityMaxDaysToShow !== undefined ? start.add(daysToShow, 'day').endOf('day') : end;
+	if (mode === 'Planner' && plannerRange) {
+		endLimit =
+			entityMaxDaysToShow !== undefined ? plannerRange.start.add(daysToShow, 'day').endOf('day') : plannerRange.end;
 	}
 
 	return !e.startDateTime.isAfter(endLimit);
@@ -119,20 +138,24 @@ function passesTimeOfDayWindow(e: EventClass): boolean {
 
 // ─── Window for multiday split filtering ──────────────────────────────────────
 
-function computeVisibilityWindow(config: atomicCardConfig, mode: Mode, entityMaxDays: number | undefined): DateRange {
-	if (mode === 'Planner') {
-		const { start, end } = getPlannerDateRange(config);
+function computeVisibilityWindow(
+	config: atomicCardConfig,
+	mode: Mode,
+	entityMaxDays: number | undefined,
+	eventModeStart: dayjs.Dayjs,
+	plannerRange?: DateRange,
+): DateRange {
+	if (mode === 'Planner' && plannerRange) {
 		if (entityMaxDays !== undefined) {
 			const daysToShow = entityMaxDays === 0 ? 0 : entityMaxDays - 1;
-			return { start, end: start.add(daysToShow, 'day').endOf('day') };
+			return { start: plannerRange.start, end: plannerRange.start.add(daysToShow, 'day').endOf('day') };
 		}
-		return { start, end };
+		return plannerRange;
 	}
 
-	const start = getEventModeStart(config);
 	const max = entityMaxDays !== undefined ? entityMaxDays : config.maxDaysToShow!;
-	const end = start.endOf('day').add(max === 0 ? max : max - 1, 'day');
-	return { start, end };
+	const end = eventModeStart.endOf('day').add(max === 0 ? max : max - 1, 'day');
+	return { start: eventModeStart, end };
 }
 
 function partialIsInWindow(partial: EventClass, window: DateRange): boolean {
@@ -143,38 +166,41 @@ function partialIsInWindow(partial: EventClass, window: DateRange): boolean {
 
 // ─── Multiday handling ────────────────────────────────────────────────────────
 
-function expandMultiDay(event: EventClass, config: atomicCardConfig, mode: Mode): EventClass[] {
+function expandMultiDay(
+	event: EventClass,
+	config: atomicCardConfig,
+	mode: Mode,
+	eventModeStart: dayjs.Dayjs,
+	plannerRange?: DateRange,
+): EventClass[] {
 	if (!event.showMultiDay || !event.isMultiDay) {
 		return [event];
 	}
 	const partials = event.split();
 	if (mode === 'Calendar') return partials;
-	const window = computeVisibilityWindow(config, mode, event.entityConfig.maxDaysToShow);
+	const window = computeVisibilityWindow(config, mode, event.entityConfig.maxDaysToShow, eventModeStart, plannerRange);
 	return partials.filter((p) => partialIsInWindow(p, window));
 }
 
 // ─── Dedup / sort / trim ──────────────────────────────────────────────────────
 
 function applyHideDuplicates(events: EventClass[]): EventClass[] {
-	const seen: Record<string, { event: EventClass; calendars: string[] }> = {};
-	const kept: EventClass[] = [];
+	const seen = new Map<string, { event: EventClass; calendars: string[] }>();
 
 	for (const event of events) {
-		const key = `${event.title}|${event.startDateTime}|${event.endDateTime}`;
-		if (!seen[key]) {
-			seen[key] = { event, calendars: [event.originName] };
-			kept.push(event);
+		const key = `${event.title}|${event.startDateTime.valueOf()}|${event.endDateTime.valueOf()}`;
+		const existing = seen.get(key);
+		if (!existing) {
+			seen.set(key, { event, calendars: [event.originName] });
 		} else {
-			seen[key].calendars.push(event.originName);
+			existing.calendars.push(event.originName);
 		}
 	}
 
-	for (const event of kept) {
-		const key = `${event.title}|${event.startDateTime}|${event.endDateTime}`;
-		const entry = seen[key];
-		if (entry) {
-			event.originName = entry.calendars.join(', ');
-		}
+	const kept: EventClass[] = [];
+	for (const { event, calendars } of seen.values()) {
+		event.originName = calendars.join(', ');
+		kept.push(event);
 	}
 
 	return kept;
@@ -197,22 +223,31 @@ function applyEventCountLimit(
 
 export function processEvents(rawEvents: any[], config: atomicCardConfig, mode: Mode): [EventClass[], number] {
 	let events: EventClass[] = [];
+	const regexCache = new Map<string, RegExp>();
+	const entityById = new Map<string, any>();
+	for (const entity of config.entities ?? []) {
+		if (entity && typeof entity === 'object' && entity.entity && !entityById.has(entity.entity)) {
+			entityById.set(entity.entity, entity);
+		}
+	}
+	const eventModeStart = getEventModeStart(config);
+	const plannerRange = mode === 'Planner' ? getPlannerDateRange(config) : undefined;
 
 	for (const raw of rawEvents) {
-		raw.originCalendar = config.entities.find((entity: { entity: string }) => entity.entity === raw.entity.entity);
+		raw.originCalendar = entityById.get(raw.entity?.entity);
 		const event = new EventClass(raw, config);
 
-		if (!passesAllDayBeforeWindow(event, config, mode)) continue;
+		if (!passesAllDayBeforeWindow(event, eventModeStart, mode)) continue;
 		if (!passesDeclined(event, config)) continue;
 		if (!passesAllDayHidden(event, config)) continue;
-		if (!passesBlocklist(event)) continue;
-		if (!passesBlocklistLocation(event)) continue;
-		if (!passesAllowlist(event)) continue;
-		if (!passesAllowlistLocation(event)) continue;
-		if (!passesMaxDaysWindow(event, config, mode)) continue;
+		if (!passesBlocklist(event, regexCache)) continue;
+		if (!passesBlocklistLocation(event, regexCache)) continue;
+		if (!passesAllowlist(event, regexCache)) continue;
+		if (!passesAllowlistLocation(event, regexCache)) continue;
+		if (!passesMaxDaysWindow(event, config, mode, eventModeStart, plannerRange)) continue;
 		if (!passesTimeOfDayWindow(event)) continue;
 
-		events.push(...expandMultiDay(event, config, mode));
+		events.push(...expandMultiDay(event, config, mode, eventModeStart, plannerRange));
 	}
 
 	if (config.hideFinishedEvents) {

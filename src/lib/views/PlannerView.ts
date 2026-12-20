@@ -8,7 +8,7 @@ import { ICardHost } from '../card-host.interface';
 import { getTitleHTML, setNoEventDays } from '../common.html';
 import { computeEntityName } from '../entity-name';
 import EventClass from '../event.class';
-import { fetchPlannerEvents, getPlannerDateRange, groupEventsByDay } from '../pipeline';
+import { FailedEvent, fetchPlannerEvents, getPlannerDateRange, groupEventsByDay } from '../pipeline';
 import { ICalendarView } from '../view.interface';
 
 /**
@@ -16,11 +16,11 @@ import { ICalendarView } from '../view.interface';
  * Recommendation: Use this view in a Panel (1-column) view for optimal horizontal space.
  */
 export class PlannerView implements ICalendarView {
-	private events: any[] = [];
+	private events: EventClass[][] = [];
 	private hiddenEvents: number = 0;
-	private failedEvents: any[] = [];
+	private failedEvents: FailedEvent[] = [];
 	private lastEventsUpdateTime: dayjs.Dayjs | null = null;
-	private errorMessage: TemplateResult = html``;
+	private errorMessage: TemplateResult | null = null;
 	private isUpdating: boolean = false;
 	private config!: atomicCardConfig;
 	private hass!: HomeAssistant;
@@ -31,7 +31,7 @@ export class PlannerView implements ICalendarView {
 	}
 
 	get hasEvents(): boolean {
-		return this.events.length > 0;
+		return this.events.some((day) => day.some((e) => !e.isEmpty));
 	}
 
 	async update(hass: HomeAssistant, config: atomicCardConfig): Promise<void> {
@@ -45,6 +45,7 @@ export class PlannerView implements ICalendarView {
 			this.parent.setLoading(true);
 			this.parent.scheduleRender();
 			this.hiddenEvents = 0;
+			this.errorMessage = null;
 			this.isUpdating = true;
 			try {
 				const plannerConfig = { ...this.config };
@@ -52,17 +53,16 @@ export class PlannerView implements ICalendarView {
 					plannerConfig._showPastEvents = true;
 				}
 				const { events, hidden, failed } = await fetchPlannerEvents(plannerConfig, this.hass);
-				this.events = events;
 				this.hiddenEvents = hidden;
 				this.failedEvents = failed;
 
 				// Force fill days for Planner Mode
 				const { start, end } = getPlannerDateRange(this.config);
-				this.events = setNoEventDays(plannerConfig, this.events, start, end.add(1, 'day'));
+				const filled = setNoEventDays(plannerConfig, events, start, end.add(1, 'day'));
 
-				this.events = groupEventsByDay(this.events);
+				this.events = groupEventsByDay(filled);
 			} catch (error) {
-				console.log(error);
+				console.error(error);
 				this.errorMessage = html`${localize('errors.update_card')}
 					<a
 						href="https://docs.totaldebug.uk/atomic-calendar-revive/overview/faq.html"
@@ -79,16 +79,16 @@ export class PlannerView implements ICalendarView {
 	}
 
 	render(): TemplateResult {
-		if (this.errorMessage !== html`` && (!this.events || this.events.length === 0)) {
+		if (this.errorMessage && (!this.events || this.events.length === 0)) {
 			return this.errorMessage;
 		}
 
 		if (!this.events) {
-			return this.errorMessage;
+			return this.errorMessage || html``;
 		}
 
 		// Get unique calendars from config
-		const rawEntities = this.config.entities ?? [];
+		const rawEntities: Array<string | { entity: string; name?: any; color?: string }> = this.config.entities ?? [];
 		const calendars = rawEntities.map((entity) => {
 			const entityObj = typeof entity === 'string' ? { entity: entity } : entity;
 			const stateObj = this.hass.states[entityObj.entity];
@@ -107,7 +107,7 @@ export class PlannerView implements ICalendarView {
 		});
 
 		// Render Rows (Days)
-		const dayRows = this.events.map((dayEvents: [EventClass]) => {
+		const dayRows = this.events.map((dayEvents: EventClass[]) => {
 			// Use startTimeToShow so past-starting multi-day events bucket under today
 			// match their row label (matches the daysToSort key used for grouping).
 			const date = dayEvents[0].startTimeToShow;

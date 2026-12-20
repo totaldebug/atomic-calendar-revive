@@ -18,7 +18,11 @@ export class CalendarView implements ICalendarView {
 	private hass!: HomeAssistant;
 
 	constructor(private parent: ICardHost) {
-		this.grid = new MonthGrid(parent);
+		this.grid = new MonthGrid(parent, (month) => {
+			if (this.clickedDate) return;
+			const today = month.find((d) => d.date.isSame(dayjs(), 'day'));
+			if (today) this.summaryHtml = this.buildSummary(today);
+		});
 	}
 
 	get hasEvents(): boolean {
@@ -35,13 +39,8 @@ export class CalendarView implements ICalendarView {
 		return this.grid.render({
 			renderCellBody: (day) => html` <div class="iconDiv">${this.renderDayIcons(day)}</div> `,
 			onCellClick: (day) => this.selectDay(day),
-			cellHighlightClass: (day) => (dayjs(day.date).isSame(dayjs(this.clickedDate), 'day') ? 'active' : ''),
+			cellHighlightClass: (day) => (this.clickedDate && day.date.isSame(this.clickedDate, 'day') ? 'active' : ''),
 			renderAfter: () => html`<div class="summary-div">${this.summaryHtml}</div>`,
-			onMonthLoaded: (month) => {
-				if (this.clickedDate) return;
-				const today = month.find((d) => dayjs(d.date).isSame(dayjs(), 'day'));
-				if (today) this.summaryHtml = this.buildSummary(today);
-			},
 		});
 	}
 

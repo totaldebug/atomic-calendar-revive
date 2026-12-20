@@ -11,7 +11,7 @@ export function getDefaultConfig(hass: HomeAssistant) {
 			const { stateObj } = entity;
 			return (
 				(stateObj.state && stateObj.attributes && stateObj.attributes.device_class === 'calendar') ||
-				stateObj.entity_id.includes('calendar')
+				stateObj.entity_id.startsWith('calendar.')
 			);
 		});
 

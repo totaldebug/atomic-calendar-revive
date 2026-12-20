@@ -61,9 +61,6 @@ export const styles: CSSResultGroup = css`
 		grid-template-columns: 0.5fr 2fr;
 		grid-gap: 10px;
 	}
-	.event-left,
-	.event-right {
-	}
 	.event-left {
 		grid-column: 1;
 		justify-content: center;
@@ -263,9 +260,6 @@ export const styles: CSSResultGroup = css`
 		border-collapse: collapse;
 		width: 100%;
 		table-layout: fixed;
-	}
-
-	table.cal {
 		color: var(--cal-event-title-color, inherit);
 	}
 
@@ -305,6 +299,17 @@ export const styles: CSSResultGroup = css`
 		position: absolute !important;
 		top: 0px;
 		right: 5px;
+	}
+
+	.cal-week-number {
+		position: absolute;
+		top: 0px;
+		left: 0px;
+		background-color: #757575;
+		color: #ffffff;
+		font-size: 0.75em;
+		padding: 2px 5px;
+		font-weight: bold;
 	}
 
 	.calDay .iconDiv {

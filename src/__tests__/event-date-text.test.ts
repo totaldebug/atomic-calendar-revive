@@ -1,9 +1,9 @@
 import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
-import { makeConfig } from './fixtures';
 import { setLanguage } from '../helpers/globals';
 import { getEventDateText } from '../lib/common.html';
+import { makeConfig } from './fixtures';
 
 // Discussion #1815: an opt-in `showTodayTomorrow` option substitutes a localized
 // "Today"/"Tomorrow" label for events falling on those two days, while every other

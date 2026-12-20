@@ -6,7 +6,6 @@ import * as cs from './languages/cs.json';
 import * as da from './languages/da.json';
 import * as de from './languages/de.json';
 import * as en from './languages/en.json';
-import * as en_GB from './languages/en.json';
 import * as es from './languages/es.json';
 import * as et from './languages/et.json';
 import * as fi from './languages/fi.json';
@@ -22,14 +21,14 @@ import * as sl from './languages/sl.json';
 import * as sv from './languages/sv.json';
 import * as uk from './languages/uk.json';
 
-const languages: object = {
+const languages: Record<string, Record<string, unknown>> = {
 	ar,
 	ca,
 	cs,
 	da,
 	de,
 	en,
-	'en-GB': en_GB,
+	'en-GB': en,
 	es,
 	et,
 	fi,
@@ -88,8 +87,8 @@ export function getActiveLanguage(): string {
 	);
 }
 
-export default function localize(key: string) {
-	const lang = getActiveLanguage();
+export default function localize(key: string, explicitLang?: string) {
+	const lang = normaliseLang(explicitLang) ?? getActiveLanguage();
 	if (languages[lang]) {
 		return getTranslatedString(key, lang) ?? getTranslatedString(key, DEFAULT_LANG) ?? key;
 	}

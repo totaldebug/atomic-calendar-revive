@@ -2,9 +2,9 @@ import dayjs from 'dayjs';
 import isBetween from 'dayjs/plugin/isBetween';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { allDayEvent, makeConfig, timedEvent } from './fixtures';
 import sortEvents from '../common/sort_events';
 import EventClass from '../lib/event.class';
+import { allDayEvent, makeConfig, timedEvent } from './fixtures';
 
 dayjs.extend(isBetween);
 
@@ -58,5 +58,23 @@ describe('sortEvents', () => {
 		]);
 		const sorted = sortEvents(events, makeConfig({ sortBy: 'start' }));
 		expect(sorted.map((e) => e.title)).toEqual(['D1', 'D2']);
+	});
+
+	test('sortBy=milestone prioritizes running events, then upcoming, then finished', () => {
+		const events = build([
+			timedEvent('2026-04-25T08:00:00', '2026-04-25T09:00:00', 'FinishedEarly'),
+			timedEvent('2026-04-25T10:00:00', '2026-04-25T11:00:00', 'FinishedLate'),
+			timedEvent('2026-04-25T11:30:00', '2026-04-25T13:00:00', 'Running'),
+			timedEvent('2026-04-25T15:00:00', '2026-04-25T16:00:00', 'UpcomingLater'),
+			timedEvent('2026-04-25T13:00:00', '2026-04-25T14:00:00', 'UpcomingSoon'),
+		]);
+		const sorted = sortEvents(events, makeConfig({ sortBy: 'milestone' }));
+		expect(sorted.map((e) => e.title)).toEqual([
+			'Running',
+			'UpcomingSoon',
+			'UpcomingLater',
+			'FinishedEarly',
+			'FinishedLate',
+		]);
 	});
 });

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 
-import { ENTITY, allDayEvent, makeConfig, timedEvent } from './fixtures';
 import EventClass from '../lib/event.class';
 import { resolveInlineEventStyle } from '../lib/views/InlineCalendarView';
+import { ENTITY, allDayEvent, makeConfig, timedEvent } from './fixtures';
 
 // #1794: in Inline mode the all-day bar's background used to default to the same
 // token as its text (both var(--primary-text-color)), making the event invisible
