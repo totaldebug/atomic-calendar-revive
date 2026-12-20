@@ -121,6 +121,10 @@ export class MonthGrid {
 	}
 
 	render(slot: GridSlot): TemplateResult {
+		if (!this.config || !this.hass) {
+			return html``;
+		}
+
 		const firstDayOfWeek = this.config.firstDayOfWeek ?? 1;
 		const days = dayjs.weekdaysMin(false);
 		const weekDays = [...days.slice(firstDayOfWeek), ...days.slice(0, firstDayOfWeek)];

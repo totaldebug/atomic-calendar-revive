@@ -7,7 +7,9 @@ import { getDefaultConfig } from '../helpers/get-default-config';
 import { ICardHost } from '../lib/card-host.interface';
 import { getCalendarDescriptionHTML, isUnsafeUrlScheme } from '../lib/common.html';
 import EventClass from '../lib/event.class';
+import { CalendarView } from '../lib/views/CalendarView';
 import { EventView } from '../lib/views/EventView';
+import { InlineCalendarView } from '../lib/views/InlineCalendarView';
 import { PlannerView } from '../lib/views/PlannerView';
 import { HomeAssistant } from '../types/homeassistant';
 import { makeConfig, timedEvent } from './fixtures';
@@ -131,5 +133,35 @@ describe('view hasEvents with empty placeholder days', () => {
 		await p1;
 
 		expect(view.hasEvents).toBe(false);
+	});
+});
+
+describe('view render before initial update', () => {
+	test('EventView.render does not throw before update() is called', () => {
+		const view = new EventView(makeHost());
+		const tpl = view.render();
+		expect(tpl.strings.join('')).toBe('');
+		expect(tpl.values).toEqual([]);
+	});
+
+	test('PlannerView.render does not throw before update() is called', () => {
+		const view = new PlannerView(makeHost());
+		const tpl = view.render();
+		expect(tpl.strings.join('')).toBe('');
+		expect(tpl.values).toEqual([]);
+	});
+
+	test('CalendarView.render does not throw before update() is called', () => {
+		const view = new CalendarView(makeHost());
+		const tpl = view.render();
+		expect(tpl.strings.join('')).toBe('');
+		expect(tpl.values).toEqual([]);
+	});
+
+	test('InlineCalendarView.render does not throw before update() is called', () => {
+		const view = new InlineCalendarView(makeHost());
+		const tpl = view.render();
+		expect(tpl.strings.join('')).toBe('');
+		expect(tpl.values).toEqual([]);
 	});
 });

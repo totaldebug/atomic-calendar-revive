@@ -121,6 +121,10 @@ export class EventView implements ICalendarView {
 	}
 
 	render(): TemplateResult {
+		if (!this.config || !this.hass) {
+			return html``;
+		}
+
 		if (this.errorMessage && (!this.events || this.events.length === 0)) {
 			return this.errorMessage;
 		}
