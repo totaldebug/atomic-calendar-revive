@@ -26,6 +26,8 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 	@state() private _config!: atomicCardConfig;
 	@state() private _helpers?: any;
 	private _initialized = false;
+	private _loadingHelpers = false;
+	private _pendingHelperRetry = false;
 
 	static get styles() {
 		return [
@@ -67,7 +69,13 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 
 	public setConfig(config: atomicCardConfig): void {
 		this._config = { ...defaults, ...config };
-		this.loadCardHelpers();
+		if (!this._helpers) {
+			if (this._loadingHelpers) {
+				this._pendingHelperRetry = true;
+			} else {
+				void this.loadCardHelpers();
+			}
+		}
 	}
 
 	protected shouldUpdate(): boolean {
@@ -85,7 +93,18 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 	}
 
 	private async loadCardHelpers(): Promise<void> {
-		this._helpers = await (window as any).loadCardHelpers();
+		this._loadingHelpers = true;
+		try {
+			this._helpers = await (window as any).loadCardHelpers();
+		} catch (error) {
+			console.error('Failed to load card helpers:', error);
+		} finally {
+			this._loadingHelpers = false;
+			if (!this._helpers && this._pendingHelperRetry) {
+				this._pendingHelperRetry = false;
+				void this.loadCardHelpers();
+			}
+		}
 	}
 
 	private _computeSchema(schema: any[], lang: string) {
@@ -224,7 +243,7 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 	}
 
 	private renderEntities(): TemplateResult {
-		const entities = this._config.entities || [];
+		const entities: Array<string | { entity: string; [key: string]: unknown }> = this._config.entities || [];
 		const entityIds = entities.map((e) => (typeof e === 'string' ? e : e.entity));
 
 		return html`
@@ -246,8 +265,8 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 								.hass=${this.hass}
 								.data=${entityObj}
 								.schema=${entitySchema}
-								.computeLabel=${(schema) => schema.label || schema.name}
-								@value-changed=${(ev) => this._entityValueChanged(ev, index)}
+								.computeLabel=${(schema: { label?: string; name: string }) => schema.label || schema.name}
+								@value-changed=${(ev: CustomEvent) => this._entityValueChanged(ev, index)}
 							></ha-form>
 						</div>
 					</ha-expansion-panel>
@@ -257,7 +276,7 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 	}
 
 	private renderActions(): TemplateResult {
-		const actions = ['tap_action', 'hold_action', 'double_tap_action'];
+		const actions = ['tap_action', 'hold_action', 'double_tap_action'] as const;
 		return html`
 			${actions.map(
 				(action) => html`
@@ -267,7 +286,7 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 							.selector=${{ ui_action: {} }}
 							.value=${this._config[action]}
 							.label=${action.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
-							@value-changed=${(ev) => this._actionValueChanged(ev, action)}
+							@value-changed=${(ev: CustomEvent) => this._actionValueChanged(ev, action)}
 						></ha-selector>
 					</div>
 				`,
@@ -279,18 +298,35 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 		return schema.label || schema.name;
 	}
 
+	private _isEqual(a: unknown, b: unknown): boolean {
+		if (a === b) return true;
+		if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return false;
+		if (Array.isArray(a) || Array.isArray(b)) {
+			if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+			return a.every((item, i) => this._isEqual(item, b[i]));
+		}
+		const aKeys = Object.keys(a as Record<string, unknown>);
+		const bKeys = Object.keys(b as Record<string, unknown>);
+		if (aKeys.length !== bKeys.length) return false;
+		return aKeys.every((key) =>
+			this._isEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
+		);
+	}
+
 	private _getCleanConfig(config: atomicCardConfig): atomicCardConfig {
-		const newConfig = { ...config };
+		const newConfig: Record<string, unknown> = { ...config };
+		const defaultsRecord = defaults as Record<string, unknown>;
 		for (const [key, value] of Object.entries(newConfig)) {
-			if (JSON.stringify(value) === JSON.stringify(defaults[key])) {
+			if (this._isEqual(value, defaultsRecord[key])) {
 				delete newConfig[key];
 			}
 		}
-		return newConfig;
+		return newConfig as unknown as atomicCardConfig;
 	}
 
 	private _valueChanged(ev: CustomEvent): void {
-		const config = this._getCleanConfig(ev.detail.value);
+		this._config = { ...ev.detail.value };
+		const config = this._getCleanConfig(this._config);
 		// eslint-disable-next-line @typescript-eslint/ban-ts-comment
 		// @ts-ignore
 		fireEvent(this, 'config-changed', { config });
@@ -306,7 +342,7 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 
 	private _entitiesChanged(ev: CustomEvent): void {
 		const newIds = ev.detail.value as string[];
-		const currentEntities = this._config.entities || [];
+		const currentEntities: Array<string | { entity: string }> = this._config.entities || [];
 
 		// Filter keep existing configs for selected IDs, add new ones for new IDs
 		const newEntities = newIds.map((id) => {

@@ -331,3 +331,29 @@ describe('handleAction: action selection by gesture', () => {
 		expect(windowOpenSpy).toHaveBeenCalledWith('https://double.example');
 	});
 });
+
+describe('handleAction: perform-action', () => {
+	test('calls hass.callService using perform_action field', () => {
+		const node = makeNode();
+		const hass = makeHass();
+		handleAction(
+			node as unknown as HTMLElement,
+			hass,
+			{
+				tap_action: {
+					action: 'perform-action',
+					perform_action: 'light.turn_on',
+					data: { brightness: 200 },
+				},
+			},
+			'tap',
+			'light.kitchen',
+		);
+		expect(hass.callService).toHaveBeenCalledWith(
+			'light',
+			'turn_on',
+			{ brightness: 200, entity_id: 'light.kitchen' },
+			undefined,
+		);
+	});
+});

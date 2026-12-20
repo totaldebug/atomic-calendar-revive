@@ -154,7 +154,7 @@ export interface HomeAssistant {
 	defaultPanel: string;
 	moreInfoEntityId: string | null;
 	user?: CurrentUser;
-	hassUrl(path?): string;
+	hassUrl(path?: string): string;
 	callService(
 		domain: ServiceCallRequest['domain'],
 		service: ServiceCallRequest['service'],

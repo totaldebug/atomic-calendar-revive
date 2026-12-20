@@ -1,8 +1,8 @@
 import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { ENTITY, allDayEvent, makeConfig, timedEvent } from './fixtures';
 import EventClass, { applyTitleReplace } from '../lib/event.class';
+import { ENTITY, allDayEvent, makeConfig, timedEvent } from './fixtures';
 
 const NOW = '2026-04-25T12:00:00';
 

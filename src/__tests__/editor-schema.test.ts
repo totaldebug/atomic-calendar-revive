@@ -43,4 +43,17 @@ describe('editor schemas', () => {
 			'Erledigte Einträge blasser anzeigen?',
 		);
 	});
+
+	test('main schema matches validator constraints and avoids duplicate action fields', () => {
+		const main = getMainSchema();
+		const sortBy = main.find((field) => field.name === 'sortBy');
+		expect(sortBy?.selector.select?.options).toEqual(['start', 'milestone']);
+
+		const startDaysAhead = main.find((field) => field.name === 'startDaysAhead');
+		expect(startDaysAhead?.selector.number?.min).toBeLessThan(0);
+
+		expect(main.find((field) => field.name === 'tap_action')).toBeUndefined();
+		expect(main.find((field) => field.name === 'hold_action')).toBeUndefined();
+		expect(main.find((field) => field.name === 'double_tap_action')).toBeUndefined();
+	});
 });

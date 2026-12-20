@@ -30,7 +30,7 @@ export function getMainSchema() {
 		{
 			name: 'startDaysAhead',
 			label: localize('main.fields.startDaysAhead'),
-			selector: { number: { min: 0, max: 365 } },
+			selector: { number: { min: -365, max: 365 } },
 		},
 		{
 			name: 'showPastDaysOfWeek',
@@ -40,16 +40,13 @@ export function getMainSchema() {
 		{
 			name: 'sortBy',
 			label: localize('main.fields.sortBy'),
-			selector: { select: { options: ['start', 'milestone', 'none'], mode: 'dropdown' } },
+			selector: { select: { options: ['start', 'milestone'], mode: 'dropdown' } },
 		},
 		{
 			name: 'linkTarget',
 			label: localize('main.fields.linkTarget'),
 			selector: { select: { options: ['_blank', '_self', '_parent', '_top'], mode: 'dropdown' } },
 		},
-		{ name: 'tap_action', label: 'Tap Action', selector: { 'ui-action': {} } },
-		{ name: 'hold_action', label: 'Hold Action', selector: { 'ui-action': {} } },
-		{ name: 'double_tap_action', label: 'Double Tap Action', selector: { 'ui-action': {} } },
 	];
 }
 

@@ -62,9 +62,11 @@ export const handleAction = (
 				hass.callService('homeassistant', 'toggle', { entity_id: entityId });
 			}
 			break;
+		case 'perform-action':
 		case 'call-service': {
-			if (!actionConfig.service) break;
-			const [domain, service] = actionConfig.service.split('.', 2);
+			const serviceName = actionConfig.action === 'perform-action' ? actionConfig.perform_action : actionConfig.service;
+			if (!serviceName) break;
+			const [domain, service] = serviceName.split('.', 2);
 			const data: Record<string, unknown> = {
 				...(actionConfig.service_data ?? {}),
 				...(actionConfig.data ?? {}),

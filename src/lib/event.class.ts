@@ -1,5 +1,7 @@
 import dayjs from 'dayjs';
 
+const OBSERVANCE_RE = /^Observance/i;
+
 /**
  * Creates an generalized Calendar Event to use when creating the calendar card
  * There can be Google Events and CalDav Events. This class normalizes those
@@ -34,7 +36,7 @@ export default class EventClass {
 	private _endDateTime: dayjs.Dayjs | undefined;
 	private _customOriginName: string | undefined;
 
-	constructor(eventClass, globalConfig) {
+	constructor(eventClass: any, globalConfig: any) {
 		this._eventClass = eventClass;
 		this._globalConfig = globalConfig;
 		this.isEmpty = false;
@@ -114,7 +116,7 @@ export default class EventClass {
 			}
 		}
 
-		return this._startDateTime!.clone();
+		return this._startDateTime!;
 	}
 
 	/**
@@ -132,7 +134,7 @@ export default class EventClass {
 				this._endDateTime = this._processDate(dayjs(this.rawEvent.end.dateTime), true);
 			}
 		}
-		return this._endDateTime!.clone();
+		return this._endDateTime!;
 	}
 
 	get addDays() {
@@ -164,7 +166,7 @@ export default class EventClass {
 	 * @param {dayjs} date
 	 * @param {boolean} isEndDateTime
 	 */
-	_processDate(date, isEndDateTime = false) {
+	_processDate(date: dayjs.Dayjs, isEndDateTime = false) {
 		// add days to a start date for multi day event
 		if (this.addDays !== false) {
 			if (!isEndDateTime && this.addDays) {
@@ -198,7 +200,9 @@ export default class EventClass {
 	 */
 	get isDeclined() {
 		const attendees = this.rawEvent.attendees || [];
-		return attendees.filter((a) => a.self && a.responseStatus === 'declined').length !== 0;
+		return attendees.some(
+			(a: { self?: boolean; responseStatus?: string }) => a.self && a.responseStatus === 'declined',
+		);
 	}
 
 	/**
@@ -206,7 +210,8 @@ export default class EventClass {
 	 * @return {boolean}
 	 */
 	get isRunning() {
-		return this.startDateTime.isBefore(dayjs()) && this.endDateTime.isAfter(dayjs());
+		const now = dayjs();
+		return this.startDateTime.isBefore(now) && this.endDateTime.isAfter(now);
 	}
 
 	/**
@@ -293,11 +298,13 @@ export default class EventClass {
 		}
 
 		for (let i = 0; i < daysLong; i++) {
-			const copiedEvent = JSON.parse(JSON.stringify(this.rawEvent));
-			copiedEvent.addDays = i;
-			copiedEvent.daysLong = daysLong;
-			copiedEvent._isFirstDay = i === 0;
-			copiedEvent._isLastDay = i === daysLong - 1 && i > 0;
+			const copiedEvent = {
+				...this.rawEvent,
+				addDays: i,
+				daysLong,
+				_isFirstDay: i === 0,
+				_isLastDay: i === daysLong - 1 && i > 0,
+			};
 			partialEvents.push(new EventClass(copiedEvent, this._globalConfig));
 		}
 		return partialEvents;
@@ -327,8 +334,7 @@ export default class EventClass {
 
 	get description() {
 		// if Observance is in the description, filter it out
-		const regex = new RegExp('^Observance', 'i');
-		if (regex.test(this.rawEvent.description)) {
+		if (this.rawEvent.description && OBSERVANCE_RE.test(this.rawEvent.description)) {
 			return '';
 		}
 		return this.rawEvent.description;
@@ -340,8 +346,9 @@ export default class EventClass {
 		if (this._globalConfig._showPastEvents) {
 			return time;
 		}
-		if (dayjs(time).isBefore(dayjs().startOf('day')) && !(this._globalConfig.startDaysAhead < 0)) {
-			return dayjs().startOf('day');
+		const todayStart = dayjs().startOf('day');
+		if (time.isBefore(todayStart) && !(this._globalConfig.startDaysAhead < 0)) {
+			return todayStart;
 		} else {
 			return time;
 		}

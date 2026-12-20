@@ -47,9 +47,8 @@ import { LovelaceCardEditor } from './types/lovelace';
 
 @customElement('atomic-calendar-revive')
 export class AtomicCalendarRevive extends LitElement implements ICardHost {
-	@property() public hass!: HomeAssistant;
-	@property() private _config!: atomicCardConfig;
-	@property() private content;
+	@property({ attribute: false }) public hass!: HomeAssistant;
+	@property({ attribute: false }) private _config!: atomicCardConfig;
 	@property() public showLoader: boolean = false;
 	@state() public selectedEvent?: EventClass;
 
@@ -65,20 +64,15 @@ export class AtomicCalendarRevive extends LitElement implements ICardHost {
 		this.selectedEvent = event;
 	}
 
-	shouldUpdateHtml: boolean;
-	errorMessage: TemplateResult;
 	modeToggle: string;
 	firstrun: boolean;
 	language: string;
 
-	private currentView!: ICalendarView;
+	private currentView?: ICalendarView;
 
 	constructor() {
 		super();
 
-		this.content = html``;
-		this.shouldUpdateHtml = true;
-		this.errorMessage = html``;
 		this.modeToggle = '';
 		this.firstrun = true;
 		this.language = '';
@@ -141,16 +135,22 @@ export class AtomicCalendarRevive extends LitElement implements ICardHost {
 		}
 	}
 
-	protected render(): TemplateResult | void {
+	protected willUpdate(): void {
+		if (!this._config || !this.hass) {
+			return;
+		}
 		setHass(this.hass);
-		if (this.firstrun) {
-			this.language =
-				typeof this._config.language != 'undefined'
-					? this._config.language!
-					: this.hass.locale
-						? this.hass.locale.language.toLowerCase()
-						: this.hass.language.toLowerCase();
+		setLanguage(this._config.language);
 
+		const resolvedLanguage =
+			typeof this._config.language !== 'undefined'
+				? this._config.language
+				: this.hass.locale
+					? this.hass.locale.language.toLowerCase()
+					: this.hass.language.toLowerCase();
+
+		if (this.firstrun || resolvedLanguage !== this.language) {
+			this.language = resolvedLanguage;
 			dayjs.locale(this.language);
 
 			const timeFormat =
@@ -164,9 +164,12 @@ export class AtomicCalendarRevive extends LitElement implements ICardHost {
 					LT: timeFormat,
 				},
 			});
+		}
 
+		if (this.firstrun) {
+			this.firstrun = false;
 			console.groupCollapsed(
-				`%c atomic-calendar-revive %c ${localize('common.version')}: ${CARD_VERSION}`,
+				`%c atomic-calendar-revive %c ${localize('common.version', this.language)}: ${CARD_VERSION}`,
 				'color: white; background: #484848; font-weight: 700;',
 				'color: white; background: #cc5500; font-weight: 700;',
 			);
@@ -175,10 +178,25 @@ export class AtomicCalendarRevive extends LitElement implements ICardHost {
 			console.log(`'DayJS Timezone:'`, `${dayjs.tz.guess()}`);
 			console.groupEnd();
 		}
+
+		this.ensureCurrentView();
+	}
+
+	protected updated(): void {
+		if (!this._config || !this.hass || !this.currentView) {
+			return;
+		}
+		void this.currentView.update(this.hass, this._config).catch((error) => {
+			console.error(error);
+		});
+	}
+
+	protected render(): TemplateResult {
 		if (!this._config || !this.hass) {
 			return html``;
 		}
-		this.updateCard();
+		setHass(this.hass);
+		setLanguage(this._config.language);
 
 		if (this._config.hideCardIfNoEvents && this.currentView && !this.currentView.hasEvents && !this.showLoader) {
 			return html``;
@@ -220,13 +238,13 @@ export class AtomicCalendarRevive extends LitElement implements ICardHost {
 
 		return html`
 			<div class="modal open" @click="${() => (this.selectedEvent = undefined)}">
-				<div class="modal-content" @click="${(e) => e.stopPropagation()}">
+				<div class="modal-content" @click="${(e: Event) => e.stopPropagation()}">
 					<span class="modal-close" @click="${() => (this.selectedEvent = undefined)}">&times;</span>
 					<div class="modal-event-title">${event.title}</div>
 					<div class="modal-event-time">
 						${
 							event.isAllDayEvent
-								? localize('common.fullDayEventText')
+								? localize('common.fullDayEventText', this.language)
 								: `${event.startDateTime.format('LT')} - ${event.endDateTime.format('LT')}`
 						}
 					</div>
@@ -235,13 +253,7 @@ export class AtomicCalendarRevive extends LitElement implements ICardHost {
 		`;
 	}
 
-	/**
-	 * Updates the entire card
-	 */
-	async updateCard() {
-		this.firstrun = false;
-
-		// Initialize view if needed or if mode changed
+	private ensureCurrentView(): void {
 		if (
 			!this.currentView ||
 			(this.modeToggle === 'Event' && !(this.currentView instanceof EventView)) ||
@@ -261,8 +273,6 @@ export class AtomicCalendarRevive extends LitElement implements ICardHost {
 				this.currentView = new EventView(this);
 			}
 		}
-
-		await this.currentView.update(this.hass, this._config);
 	}
 
 	handleToggle() {
@@ -285,12 +295,6 @@ export class AtomicCalendarRevive extends LitElement implements ICardHost {
 	// distribute all cards over the available columns.
 	getCardSize() {
 		return this._config.entities.length + 1;
-	}
-
-	_toggle(state) {
-		this.hass!.callService('homeassistant', 'toggle', {
-			entity_id: state.entity_id,
-		});
 	}
 }
 

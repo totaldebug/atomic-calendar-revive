@@ -16,16 +16,17 @@ import {
 	setNoEventDays,
 } from '../common.html';
 import EventClass from '../event.class';
-import { fetchEventModeEvents, groupEventsByDay } from '../pipeline';
+import { FailedEvent, fetchEventModeEvents, groupEventsByDay } from '../pipeline';
 import { ICalendarView } from '../view.interface';
 
 export class EventView implements ICalendarView {
-	private events: any[] = [];
+	private events: EventClass[][] = [];
 	private hiddenEvents: number = 0;
-	private failedEvents: any[] = [];
+	private failedEvents: FailedEvent[] = [];
 	private lastEventsUpdateTime: dayjs.Dayjs | null = null;
 	private errorMessage: TemplateResult | null = null;
 	private isUpdating: boolean = false;
+	private requestId: number = 0;
 	private config!: atomicCardConfig;
 	private hass!: HomeAssistant;
 	private parent: ICardHost;
@@ -35,45 +36,87 @@ export class EventView implements ICalendarView {
 	}
 
 	get hasEvents(): boolean {
-		return this.events.length > 0;
+		return this.events.some((day) => day.some((e) => !e.isEmpty));
 	}
 
 	async update(hass: HomeAssistant, config: atomicCardConfig): Promise<void> {
+		const configChanged = this.config !== undefined && this.config !== config;
 		this.config = config;
 		this.hass = hass;
 
-		if (
-			!this.isUpdating &&
-			(!this.lastEventsUpdateTime || dayjs().diff(this.lastEventsUpdateTime, 'seconds') > this.config.refreshInterval)
-		) {
+		const stale =
+			!this.lastEventsUpdateTime || dayjs().diff(this.lastEventsUpdateTime, 'seconds') > this.config.refreshInterval;
+		if ((!this.isUpdating && stale) || configChanged) {
+			const reqId = ++this.requestId;
 			this.parent.setLoading(true);
 			this.parent.scheduleRender();
 			this.hiddenEvents = 0;
+			this.errorMessage = null;
 			this.isUpdating = true;
 			try {
-				const { events, hidden, failed } = await fetchEventModeEvents(this.config, this.hass);
-				this.events = events;
+				const { events, hidden, failed } = await fetchEventModeEvents(config, hass);
+				if (reqId !== this.requestId) return;
+				let allEvents = events;
 				this.hiddenEvents = hidden;
 				this.failedEvents = failed;
 				// Check no event days and display
-				if (this.config.showNoEventDays) {
-					this.events = setNoEventDays(this.config, this.events);
+				if (config.showNoEventDays) {
+					allEvents = setNoEventDays(config, allEvents);
 				}
-				this.events = groupEventsByDay(this.events);
+				const grouped = groupEventsByDay(allEvents);
+				const now = dayjs();
+
+				// Move finished events up to the top for today
+				if (grouped.length > 0 && grouped[0].length > 1 && grouped[0][0].startDateTime.isSame(now, 'day')) {
+					let i = 1;
+					while (i < grouped[0].length) {
+						if (grouped[0][i].isFinished && !grouped[0][i - 1].isFinished) {
+							[grouped[0][i], grouped[0][i - 1]] = [grouped[0][i - 1], grouped[0][i]];
+							if (i > 1) {
+								i--;
+							}
+						} else {
+							i++;
+						}
+					}
+				}
+
+				// If there are no events today, prepend a placeholder with "No Events Today" text
+				if (
+					config.showNoEventsForToday &&
+					(grouped.length === 0 ||
+						(grouped[0].length > 0 &&
+							grouped[0][0].startDateTime.isAfter(now.add(config.startDaysAhead!, 'day').startOf('day'), 'day')))
+				) {
+					const emptyEv = {
+						eventClass: '',
+						config: '',
+						start: { dateTime: now.add(config.startDaysAhead!, 'day').endOf('day') },
+						end: { dateTime: now.add(config.startDaysAhead!, 'day').endOf('day') },
+						summary: config.noEventText ?? localize('common.noEventText', config.language),
+						isFinished: false,
+					};
+					const emptyEvent = new EventClass(emptyEv, config);
+					emptyEvent.isEmpty = true;
+					grouped.unshift([emptyEvent]);
+				}
+
+				this.events = grouped;
 			} catch (error) {
-				console.log(error);
-				this.errorMessage = html`${localize('errors.update_card')}
-					<a
-						href="https://docs.totaldebug.uk/atomic-calendar-revive/overview/faq.html"
-						target="${this.config.linkTarget}"
+				if (reqId !== this.requestId) return;
+				console.error(error);
+				this.errorMessage = html`${localize('errors.update_card', config.language)}
+					<a href="https://docs.totaldebug.uk/atomic-calendar-revive/overview/faq.html" target="${config.linkTarget}"
 						>See Here</a
 					>`;
+			} finally {
+				if (reqId === this.requestId) {
+					this.lastEventsUpdateTime = dayjs();
+					this.isUpdating = false;
+					this.parent.setLoading(false);
+					this.parent.scheduleRender();
+				}
 			}
-
-			this.lastEventsUpdateTime = dayjs();
-			this.isUpdating = false;
-			this.parent.setLoading(false);
-			this.parent.scheduleRender();
 		}
 	}
 
@@ -92,45 +135,10 @@ export class EventView implements ICalendarView {
 			return html`${this.config.noEventsForNextDaysText ?? localize('common.noEventsForNextDaysText')}`;
 		}
 
-		// Move finished events up to the top
-		if (dayjs(this.events[0][0]).isSame(dayjs(), 'day') && this.events[0].length > 1) {
-			let i = 1;
-			while (i < this.events[0].length) {
-				if (this.events[0][i].isFinished && !this.events[0][i - 1].isFinished) {
-					[this.events[0][i], this.events[0][i - 1]] = [this.events[0][i - 1], this.events[0][i]];
-					if (i > 1) {
-						i--;
-					}
-				} else {
-					i++;
-				}
-			}
-		}
-
-		// If there are no events, post fake event with "No Events Today" text
-		if (
-			this.config.showNoEventsForToday &&
-			this.events[0][0].startDateTime.isAfter(dayjs().add(this.config.startDaysAhead!, 'day').startOf('day'), 'day') &&
-			this.events[0].length > 0
-		) {
-			const emptyEv = {
-				eventClass: '',
-				config: '',
-				start: { dateTime: dayjs().endOf('day') },
-				end: { dateTime: dayjs().endOf('day') },
-				summary: this.config.noEventText ?? localize('common.noEventText'),
-				isFinished: false,
-			};
-			const emptyEvent = new EventClass(emptyEv, this.config);
-			emptyEvent.isEmpty = true;
-			const d: unknown[] = [];
-			d.push(emptyEvent);
-			this.events.unshift(d);
-		}
-
+		const now = dayjs();
 		let currentWeek = 54;
-		const htmlDays = this.events.map((day: [EventClass], di) => {
-			const weekNumberResults = this.getWeekNumberHTML(day, currentWeek);
+		const htmlDays = this.events.map((day: EventClass[], di) => {
+			const weekNumberResults = this.getWeekNumberHTML(day, currentWeek, now);
 			currentWeek = weekNumberResults.currentWeek;
 
 			const dayEvents = day;
@@ -139,8 +147,8 @@ export class EventView implements ICalendarView {
 				const dayWrap = i == 0 && di > 0 ? 'daywrap' : '';
 				const isEventNext = !!(
 					di == 0 &&
-					event.startDateTime.isAfter(dayjs()) &&
-					(i == 0 || !arr[i - 1].startDateTime.isAfter(dayjs()))
+					event.startDateTime.isAfter(now) &&
+					(i == 0 || !arr[i - 1].startDateTime.isAfter(now))
 				);
 				//show line before next event
 				const currentEventLine =
@@ -169,8 +177,8 @@ export class EventView implements ICalendarView {
 						(event.isRunning && !event.isAllDayEvent && this.config.showProgressBar))
 				) {
 					const eventDuration = event.endDateTime.diff(event.startDateTime, 'minutes');
-					const eventProgress = dayjs().diff(event.startDateTime, 'minutes');
-					const eventPercentProgress = (eventProgress * 100) / eventDuration / 100;
+					const eventProgress = now.diff(event.startDateTime, 'minutes');
+					const eventPercentProgress = eventDuration > 0 ? eventProgress / eventDuration : 0;
 					progressBar = html`<progress class="event-progress-bar" value="${eventPercentProgress}" max="1"></progress>`;
 				}
 
@@ -181,12 +189,13 @@ export class EventView implements ICalendarView {
 
 				// Show the hours (entity-level override wins over global)
 				const showHours = event.entityConfig.showHours ?? this.config.showHours;
-				const hoursHTML = showHours ? html`<div class="hours">${this.getHoursHTML(this.config, event)}</div>` : html``;
+				const hoursHTML = showHours
+					? html`<div class="hours">${this.getHoursHTML(this.config, event, now)}</div>`
+					: html``;
 
 				// Show the relative time
 				let timeUntilRemaining;
 				if (this.config.showRelativeTime || this.config.showTimeRemaining) {
-					const now = dayjs();
 					timeUntilRemaining = html`<div class="relative-time time-remaining">
 						${
 							this.config.showRelativeTime && event.startDateTime.isAfter(now, 'minutes')
@@ -211,7 +220,7 @@ export class EventView implements ICalendarView {
 					? html`<div class="event-date-day">${getEventDateText(this.config, event.startTimeToShow)}</div>`
 					: html``;
 
-				const dayClassTodayEvent = event.startTimeToShow.isSame(dayjs(), 'day') ? `current-day` : ``;
+				const dayClassTodayEvent = event.startTimeToShow.isSame(now, 'day') ? `current-day` : ``;
 				const compactMode = this.config.compactMode ? `compact` : ``;
 				const hideDate = this.config.showEventDate ? `` : `hide-date`;
 
@@ -257,8 +266,7 @@ export class EventView implements ICalendarView {
 		return html`${htmlDays} <span class="hidden-events">${eventnotice}</span>`;
 	}
 
-	private getHoursHTML(config: atomicCardConfig, event: EventClass) {
-		const today = dayjs();
+	private getHoursHTML(config: atomicCardConfig, event: EventClass, today: dayjs.Dayjs) {
 		if (event.isEmpty) {
 			return html`<div>&nbsp;</div>`;
 		}
@@ -276,58 +284,51 @@ export class EventView implements ICalendarView {
 		}
 
 		// full day events, no hours set
-		// 1. Starts any day, ends later -> 'All day, end date'
-
-		if (event.isAllDayEvent && event.isMultiDay && event.startDateTime.isAfter(today, 'day')) {
-			return html`
-				${config.fullDayEventText ?? localize('common.fullDayEventText')},
-				${(config.untilText! ?? localize('common.untilText')).toLowerCase()} ${getCurrDayAndMonth(event.endDateTime)}
-			`;
-		}
-		// 2. Is an all day event, over multiple days and the start time is before today or the
-		// end time is after today -> 'All dat, until end date'
-		else if (
+		// 1. Multi-day all-day event -> 'All day, until end date'
+		if (
 			event.isAllDayEvent &&
 			event.isMultiDay &&
-			(event.startDateTime.isBefore(today, 'day') || event.endDateTime.isAfter(today, 'day'))
+			(event.startDateTime.isAfter(today, 'day') ||
+				event.startDateTime.isBefore(today, 'day') ||
+				event.endDateTime.isAfter(today, 'day'))
 		) {
 			return html`
 				${config.fullDayEventText ?? localize('common.fullDayEventText')},
 				${(config.untilText! ?? localize('common.untilText')).toLowerCase()} ${getCurrDayAndMonth(event.endDateTime)}
 			`;
 		}
-		// 3. Is an all day event, not matching 1 or 2 -> 'All Day'
+		// 2. Single-day all-day event -> 'All Day'
 		else if (event.isAllDayEvent) {
 			return html`${config.fullDayEventText ?? localize('common.fullDayEventText')}`;
 		}
-		// 4. Starts before today, ends after today -> 'Until end date'
+		// 3. Starts before today, ends after today -> 'Until end date'
 		else if (event.startDateTime.isBefore(today, 'day') && event.endDateTime.isAfter(today, 'day')) {
 			return html`${config.untilText! ?? localize('common.untilText')} ${getCurrDayAndMonth(event.endDateTime)}`;
 		}
-		// 5. starts before today, ends today -> 'Until end time'
+		// 4. starts before today, ends today -> 'Until end time'
 		else if (
 			(event.startDateTime.isBefore(today, 'day') && event.endDateTime.isSame(today, 'day')) ||
 			(event.isLastDay && event.endDateTime.isSame(today, 'day'))
 		) {
 			return html`${config.untilText! ?? localize('common.untilText')} ${event.endDateTime.format('LT')} `;
 		}
-		// 6. Does not start before today, ends after start
+		// 5. Does not start before today, ends after start
 		else if (!event.startDateTime.isBefore(today, 'day') && event.endDateTime.isAfter(event.startDateTime, 'day')) {
 			return html`${event.startDateTime.format('LT')},
 			${(config.untilText! ?? localize('common.untilText')).toLowerCase()} ${getCurrDayAndMonth(event.endDateTime)}
-			${event.endDateTime.format('HH:mm')}`;
+			${event.endDateTime.format('LT')}`;
 		}
-		// 7. anything that doesnt fit -> 'start time - end time'
+		// 6. anything that doesnt fit -> 'start time - end time'
 		else {
 			return html`${event.startDateTime.format('LT')} - ${event.endDateTime.format('LT')} `;
 		}
 	}
 
-	private getWeekNumberHTML(day: [EventClass], currentWeek: number) {
+	private getWeekNumberHTML(day: EventClass[], currentWeek: number, now: dayjs.Dayjs) {
 		let currentWeekHTML = html``;
 		if (currentWeek != day[0].startDateTime.isoWeek()) {
-			if (day[0].startDateTime.isBefore(dayjs())) {
-				currentWeek = dayjs().isoWeek();
+			if (day[0].startDateTime.isBefore(now)) {
+				currentWeek = now.isoWeek();
 			} else {
 				currentWeek = day[0].startDateTime.isoWeek();
 			}

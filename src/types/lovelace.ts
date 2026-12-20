@@ -159,6 +159,14 @@ export interface CallServiceActionConfig extends BaseActionConfig {
 	data?: Record<string, unknown>;
 }
 
+export interface PerformActionActionConfig extends BaseActionConfig {
+	action: 'perform-action';
+	perform_action: string;
+	target?: HassServiceTarget;
+	service_data?: Record<string, unknown>;
+	data?: Record<string, unknown>;
+}
+
 export interface NavigateActionConfig extends BaseActionConfig {
 	action: 'navigate';
 	navigation_path: string;
@@ -204,6 +212,7 @@ export interface RestrictionConfig {
 export type ActionConfig =
 	| ToggleActionConfig
 	| CallServiceActionConfig
+	| PerformActionActionConfig
 	| NavigateActionConfig
 	| UrlActionConfig
 	| MoreInfoActionConfig

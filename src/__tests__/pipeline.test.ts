@@ -1,8 +1,8 @@
 import dayjs from 'dayjs';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { ENTITY, allDayEvent, makeConfig, timedEvent } from './fixtures';
 import { fetchEventModeEvents, fetchRawEvents, groupEventsByDay, processEvents } from '../lib/pipeline';
+import { ENTITY, allDayEvent, makeConfig, timedEvent } from './fixtures';
 
 const NOW = '2026-04-25T12:00:00';
 
@@ -504,10 +504,7 @@ describe('fetchRawEvents: API fetch window', () => {
 		await vi.advanceTimersByTimeAsync(50);
 		const { raw } = await pending;
 
-		expect(raw.map((e: { calendarEntity: string }) => e.calendarEntity)).toEqual([
-			'calendar.first',
-			'calendar.second',
-		]);
+		expect(raw.map((e: { calendarEntity: string }) => e.calendarEntity)).toEqual(['calendar.first', 'calendar.second']);
 	});
 
 	test('entity without maxDaysToShow uses full range in any mode', async () => {
