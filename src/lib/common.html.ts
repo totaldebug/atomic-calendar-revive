@@ -279,6 +279,13 @@ export function getCalendarLocationHTML(config: atomicCardConfig, event: EventCl
 	}
 }
 
+const URL_ATTRS = new Set(['href', 'src', 'xlink:href', 'formaction', 'action']);
+
+export function isUnsafeUrlScheme(value: string): boolean {
+	const normalized = value.trim().toLowerCase();
+	return normalized.startsWith('javascript:') || normalized.startsWith('data:') || normalized.startsWith('vbscript:');
+}
+
 /**
  * Strips dangerous elements and attributes from HTML calendar descriptions
  * before rendering via unsafeHTML.
@@ -293,8 +300,7 @@ export function sanitizeHtml(input: string): string {
 	doc.body.querySelectorAll('*').forEach((el) => {
 		for (const attr of Array.from(el.attributes)) {
 			const name = attr.name.toLowerCase();
-			const value = attr.value.trim().toLowerCase();
-			if (name.startsWith('on') || ((name === 'href' || name === 'src') && value.startsWith('javascript:'))) {
+			if (name.startsWith('on') || (URL_ATTRS.has(name) && isUnsafeUrlScheme(attr.value))) {
 				el.removeAttribute(attr.name);
 			}
 		}

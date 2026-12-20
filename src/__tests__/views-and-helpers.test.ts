@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { getDefaultConfig } from '../helpers/get-default-config';
 import { ICardHost } from '../lib/card-host.interface';
-import { getCalendarDescriptionHTML } from '../lib/common.html';
+import { getCalendarDescriptionHTML, isUnsafeUrlScheme } from '../lib/common.html';
 import EventClass from '../lib/event.class';
 import { EventView } from '../lib/views/EventView';
 import { PlannerView } from '../lib/views/PlannerView';
@@ -36,6 +36,21 @@ describe('getDefaultConfig', () => {
 
 		const stub = getDefaultConfig(hass);
 		expect(stub.entities[0].entity).toBe('calendar.family');
+	});
+});
+
+describe('isUnsafeUrlScheme', () => {
+	test('blocks javascript:, data:, and vbscript: schemes regardless of case or whitespace', () => {
+		expect(isUnsafeUrlScheme('javascript:alert(1)')).toBe(true);
+		expect(isUnsafeUrlScheme('  JaVaScRiPt:alert(1)')).toBe(true);
+		expect(isUnsafeUrlScheme('data:text/html,<script>alert(1)</script>')).toBe(true);
+		expect(isUnsafeUrlScheme('vbscript:msgbox(1)')).toBe(true);
+	});
+
+	test('allows safe schemes and relative URLs', () => {
+		expect(isUnsafeUrlScheme('https://example.com')).toBe(false);
+		expect(isUnsafeUrlScheme('mailto:user@example.com')).toBe(false);
+		expect(isUnsafeUrlScheme('/calendar/event')).toBe(false);
 	});
 });
 
