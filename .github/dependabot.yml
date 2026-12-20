@@ -53,6 +53,10 @@ updates:
   - dependency-name: eslint-config-prettier
     versions:
     - 8.0.0
+  # @rollup/plugin-typescript requires TypeScript's JS compiler API, which TS 7 removed
+  - dependency-name: typescript
+    versions:
+    - ">= 7.0.0"
 - package-ecosystem: github-actions
   directory: "/"
   schedule:
