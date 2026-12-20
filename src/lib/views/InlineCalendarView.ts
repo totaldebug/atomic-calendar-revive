@@ -1,12 +1,12 @@
 import { TemplateResult, html } from 'lit';
 
-import { CalendarDay, MonthGrid } from './month-grid';
 import { getEntityIcon } from '../../helpers/get-icon';
 import { atomicCardConfig } from '../../types/config';
 import { HomeAssistant } from '../../types/homeassistant';
 import { ICardHost } from '../card-host.interface';
 import EventClass from '../event.class';
 import { ICalendarView } from '../view.interface';
+import { CalendarDay, MonthGrid } from './month-grid';
 
 export interface InlineEventStyle {
 	/** CSS `background-color` value, or `''` for no fill (timed events). */

@@ -1,4 +1,5 @@
 import { FEATURE_REQUEST } from '../const';
+import { globalData } from '../helpers/globals';
 import * as ar from './languages/ar.json';
 import * as ca from './languages/ca.json';
 import * as cs from './languages/cs.json';
@@ -20,7 +21,6 @@ import * as sk from './languages/sk.json';
 import * as sl from './languages/sl.json';
 import * as sv from './languages/sv.json';
 import * as uk from './languages/uk.json';
-import { globalData } from '../helpers/globals';
 
 const languages: object = {
 	ar,

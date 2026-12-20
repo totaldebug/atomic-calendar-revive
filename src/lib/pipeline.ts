@@ -2,10 +2,10 @@ import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import isBetween from 'dayjs/plugin/isBetween';
 
-import { computeEntityName } from './entity-name';
-import EventClass from './event.class';
 import sortEvents from '../common/sort_events';
 import { atomicCardConfig } from '../types/config';
+import { computeEntityName } from './entity-name';
+import EventClass from './event.class';
 
 dayjs.extend(customParseFormat);
 dayjs.extend(isBetween);

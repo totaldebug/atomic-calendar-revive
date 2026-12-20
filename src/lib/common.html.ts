@@ -3,11 +3,11 @@ import dayjs from 'dayjs';
 import { html } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 
-import EventClass from './event.class';
 import { getEventIcon } from '../helpers/get-icon';
 import localize from '../localize/localize';
 import { atomicCardConfig } from '../types/config';
 import { HomeAssistant } from '../types/homeassistant';
+import EventClass from './event.class';
 
 export function showCalendarLink(config, selectedMonth) {
 	if (!config.disableCalLink) {
