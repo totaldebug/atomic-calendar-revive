@@ -141,23 +141,27 @@ describe('view render before initial update', () => {
 		const view = new EventView(makeHost());
 		const tpl = view.render();
 		expect(tpl.strings.join('')).toBe('');
+		expect(tpl.values).toEqual([]);
 	});
 
 	test('PlannerView.render does not throw before update() is called', () => {
 		const view = new PlannerView(makeHost());
 		const tpl = view.render();
 		expect(tpl.strings.join('')).toBe('');
+		expect(tpl.values).toEqual([]);
 	});
 
 	test('CalendarView.render does not throw before update() is called', () => {
 		const view = new CalendarView(makeHost());
 		const tpl = view.render();
 		expect(tpl.strings.join('')).toBe('');
+		expect(tpl.values).toEqual([]);
 	});
 
 	test('InlineCalendarView.render does not throw before update() is called', () => {
 		const view = new InlineCalendarView(makeHost());
 		const tpl = view.render();
 		expect(tpl.strings.join('')).toBe('');
+		expect(tpl.values).toEqual([]);
 	});
 });
