@@ -1,5 +1,24 @@
 # Changelog
 
+## [11.0.0](https://github.com/totaldebug/atomic-calendar-revive/compare/v10.4.1...v11.0.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* Dropping Babel removes iOS 12 downleveling; the published bundle now targets ES2021 (Safari 14.1+ / iOS 14.5+, Chrome 85+, Edge 85+, Firefox 79+).
+
+### Bug Fixes
+
+* guard view render() when called before initial update() ([07c12f9](https://github.com/totaldebug/atomic-calendar-revive/commit/07c12f93e21e8c654e9266fc9907ace784417766))
+* guard view render() when called before initial update() ([afbbd77](https://github.com/totaldebug/atomic-calendar-revive/commit/afbbd773f9e03c8506daebf16e21a4a28c58b354))
+* remove redundant Babel plugin and harden Rollup bundle checks ([4ebd8a8](https://github.com/totaldebug/atomic-calendar-revive/commit/4ebd8a80642f8ce96db44f8bd13aea7a5ef15420))
+* remove redundant Babel plugin and harden Rollup bundle checks ([825e1ba](https://github.com/totaldebug/atomic-calendar-revive/commit/825e1ba08016bbb1439f87e997e750004d770df6)), closes [#1873](https://github.com/totaldebug/atomic-calendar-revive/issues/1873)
+
+
+### Documentation
+
+* document dropped iOS 12 support and ES2021 browser requirement ([426bb8f](https://github.com/totaldebug/atomic-calendar-revive/commit/426bb8f25629df2ba17d8c785a38b4f15ebef439))
+
 ## [10.4.1](https://github.com/totaldebug/atomic-calendar-revive/compare/v10.4.0...v10.4.1) (2026-12-20)
 
 
