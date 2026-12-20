@@ -142,15 +142,15 @@ export class AtomicCalendarRevive extends LitElement implements ICardHost {
 		setHass(this.hass);
 		setLanguage(this._config.language);
 
-		if (this.firstrun) {
-			this.firstrun = false;
-			this.language =
-				typeof this._config.language != 'undefined'
-					? this._config.language!
-					: this.hass.locale
-						? this.hass.locale.language.toLowerCase()
-						: this.hass.language.toLowerCase();
+		const resolvedLanguage =
+			typeof this._config.language !== 'undefined'
+				? this._config.language
+				: this.hass.locale
+					? this.hass.locale.language.toLowerCase()
+					: this.hass.language.toLowerCase();
 
+		if (this.firstrun || resolvedLanguage !== this.language) {
+			this.language = resolvedLanguage;
 			dayjs.locale(this.language);
 
 			const timeFormat =
@@ -164,7 +164,10 @@ export class AtomicCalendarRevive extends LitElement implements ICardHost {
 					LT: timeFormat,
 				},
 			});
+		}
 
+		if (this.firstrun) {
+			this.firstrun = false;
 			console.groupCollapsed(
 				`%c atomic-calendar-revive %c ${localize('common.version', this.language)}: ${CARD_VERSION}`,
 				'color: white; background: #484848; font-weight: 700;',

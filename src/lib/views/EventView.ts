@@ -26,6 +26,7 @@ export class EventView implements ICalendarView {
 	private lastEventsUpdateTime: dayjs.Dayjs | null = null;
 	private errorMessage: TemplateResult | null = null;
 	private isUpdating: boolean = false;
+	private requestId: number = 0;
 	private config!: atomicCardConfig;
 	private hass!: HomeAssistant;
 	private parent: ICardHost;
@@ -39,26 +40,28 @@ export class EventView implements ICalendarView {
 	}
 
 	async update(hass: HomeAssistant, config: atomicCardConfig): Promise<void> {
+		const configChanged = this.config !== undefined && this.config !== config;
 		this.config = config;
 		this.hass = hass;
 
-		if (
-			!this.isUpdating &&
-			(!this.lastEventsUpdateTime || dayjs().diff(this.lastEventsUpdateTime, 'seconds') > this.config.refreshInterval)
-		) {
+		const stale =
+			!this.lastEventsUpdateTime || dayjs().diff(this.lastEventsUpdateTime, 'seconds') > this.config.refreshInterval;
+		if ((!this.isUpdating && stale) || configChanged) {
+			const reqId = ++this.requestId;
 			this.parent.setLoading(true);
 			this.parent.scheduleRender();
 			this.hiddenEvents = 0;
 			this.errorMessage = null;
 			this.isUpdating = true;
 			try {
-				const { events, hidden, failed } = await fetchEventModeEvents(this.config, this.hass);
+				const { events, hidden, failed } = await fetchEventModeEvents(config, hass);
+				if (reqId !== this.requestId) return;
 				let allEvents = events;
 				this.hiddenEvents = hidden;
 				this.failedEvents = failed;
 				// Check no event days and display
-				if (this.config.showNoEventDays) {
-					allEvents = setNoEventDays(this.config, allEvents);
+				if (config.showNoEventDays) {
+					allEvents = setNoEventDays(config, allEvents);
 				}
 				const grouped = groupEventsByDay(allEvents);
 				const now = dayjs();
@@ -80,39 +83,40 @@ export class EventView implements ICalendarView {
 
 				// If there are no events today, prepend a placeholder with "No Events Today" text
 				if (
-					this.config.showNoEventsForToday &&
-					grouped.length > 0 &&
-					grouped[0].length > 0 &&
-					grouped[0][0].startDateTime.isAfter(now.add(this.config.startDaysAhead!, 'day').startOf('day'), 'day')
+					config.showNoEventsForToday &&
+					(grouped.length === 0 ||
+						(grouped[0].length > 0 &&
+							grouped[0][0].startDateTime.isAfter(now.add(config.startDaysAhead!, 'day').startOf('day'), 'day')))
 				) {
 					const emptyEv = {
 						eventClass: '',
 						config: '',
-						start: { dateTime: now.add(this.config.startDaysAhead!, 'day').endOf('day') },
-						end: { dateTime: now.add(this.config.startDaysAhead!, 'day').endOf('day') },
-						summary: this.config.noEventText ?? localize('common.noEventText'),
+						start: { dateTime: now.add(config.startDaysAhead!, 'day').endOf('day') },
+						end: { dateTime: now.add(config.startDaysAhead!, 'day').endOf('day') },
+						summary: config.noEventText ?? localize('common.noEventText', config.language),
 						isFinished: false,
 					};
-					const emptyEvent = new EventClass(emptyEv, this.config);
+					const emptyEvent = new EventClass(emptyEv, config);
 					emptyEvent.isEmpty = true;
 					grouped.unshift([emptyEvent]);
 				}
 
 				this.events = grouped;
 			} catch (error) {
+				if (reqId !== this.requestId) return;
 				console.error(error);
-				this.errorMessage = html`${localize('errors.update_card')}
-					<a
-						href="https://docs.totaldebug.uk/atomic-calendar-revive/overview/faq.html"
-						target="${this.config.linkTarget}"
+				this.errorMessage = html`${localize('errors.update_card', config.language)}
+					<a href="https://docs.totaldebug.uk/atomic-calendar-revive/overview/faq.html" target="${config.linkTarget}"
 						>See Here</a
 					>`;
+			} finally {
+				if (reqId === this.requestId) {
+					this.lastEventsUpdateTime = dayjs();
+					this.isUpdating = false;
+					this.parent.setLoading(false);
+					this.parent.scheduleRender();
+				}
 			}
-
-			this.lastEventsUpdateTime = dayjs();
-			this.isUpdating = false;
-			this.parent.setLoading(false);
-			this.parent.scheduleRender();
 		}
 	}
 

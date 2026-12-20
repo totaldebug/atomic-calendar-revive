@@ -50,6 +50,7 @@ export class MonthGrid {
 	private lastUpdate: dayjs.Dayjs | null = null;
 	private refreshNeeded = true;
 	private isUpdating = false;
+	private requestId = 0;
 	private hass!: HomeAssistant;
 	private config!: atomicCardConfig;
 
@@ -67,13 +68,16 @@ export class MonthGrid {
 	}
 
 	async update(hass: HomeAssistant, config: atomicCardConfig): Promise<void> {
+		const configChanged = this.config !== undefined && this.config !== config;
 		this.hass = hass;
 		this.config = config;
 
 		const stale = !this.lastUpdate || dayjs().diff(this.lastUpdate, 'second') > this.config.refreshInterval;
-		if (this.isUpdating || (!this.refreshNeeded && !stale)) return;
+		if (!this.refreshNeeded && !configChanged && (this.isUpdating || !stale)) return;
 
+		const reqId = ++this.requestId;
 		this.isUpdating = true;
+		this.refreshNeeded = false;
 		this.lastUpdate = dayjs();
 		this.host.setLoading(true);
 		this.host.scheduleRender();
@@ -85,6 +89,7 @@ export class MonthGrid {
 				dayByKey.set(day.date.format('YYYY-MM-DD'), day);
 			}
 			const { raw } = await fetchRawEvents(hass, config, { start: month[0].date, end: month[41].date }, 'Calendar');
+			if (reqId !== this.requestId) return;
 			const [events] = processEvents(raw, config, 'Calendar');
 			for (const event of events) {
 				const bucket = dayByKey.get(event.startDateTime.format('YYYY-MM-DD'));
@@ -93,21 +98,24 @@ export class MonthGrid {
 				}
 			}
 			this.month = month;
-			this.refreshNeeded = false;
 			if (this.onMonthLoaded && this.month.length === 42) {
 				this.onMonthLoaded(this.month);
 			}
 		} catch (error) {
+			if (reqId !== this.requestId) return;
 			console.error(error);
 		} finally {
-			this.isUpdating = false;
-			this.host.setLoading(false);
-			this.host.scheduleRender();
+			if (reqId === this.requestId) {
+				this.isUpdating = false;
+				this.host.setLoading(false);
+				this.host.scheduleRender();
+			}
 		}
 	}
 
 	changeMonth(delta: number): void {
 		this.selectedMonth = this.selectedMonth.add(delta, 'month');
+		this.requestId++;
 		this.refreshNeeded = true;
 		this.host.scheduleRender();
 	}

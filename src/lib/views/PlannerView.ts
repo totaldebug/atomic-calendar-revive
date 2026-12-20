@@ -22,6 +22,7 @@ export class PlannerView implements ICalendarView {
 	private lastEventsUpdateTime: dayjs.Dayjs | null = null;
 	private errorMessage: TemplateResult | null = null;
 	private isUpdating: boolean = false;
+	private requestId: number = 0;
 	private config!: atomicCardConfig;
 	private hass!: HomeAssistant;
 	private parent: ICardHost;
@@ -35,46 +36,49 @@ export class PlannerView implements ICalendarView {
 	}
 
 	async update(hass: HomeAssistant, config: atomicCardConfig): Promise<void> {
+		const configChanged = this.config !== undefined && this.config !== config;
 		this.config = config;
 		this.hass = hass;
 
-		if (
-			!this.isUpdating &&
-			(!this.lastEventsUpdateTime || dayjs().diff(this.lastEventsUpdateTime, 'seconds') > this.config.refreshInterval)
-		) {
+		const stale =
+			!this.lastEventsUpdateTime || dayjs().diff(this.lastEventsUpdateTime, 'seconds') > this.config.refreshInterval;
+		if ((!this.isUpdating && stale) || configChanged) {
+			const reqId = ++this.requestId;
 			this.parent.setLoading(true);
 			this.parent.scheduleRender();
 			this.hiddenEvents = 0;
 			this.errorMessage = null;
 			this.isUpdating = true;
 			try {
-				const plannerConfig = { ...this.config };
+				const plannerConfig = { ...config };
 				if (!plannerConfig.plannerRollingWeek) {
 					plannerConfig._showPastEvents = true;
 				}
-				const { events, hidden, failed } = await fetchPlannerEvents(plannerConfig, this.hass);
+				const { events, hidden, failed } = await fetchPlannerEvents(plannerConfig, hass);
+				if (reqId !== this.requestId) return;
 				this.hiddenEvents = hidden;
 				this.failedEvents = failed;
 
 				// Force fill days for Planner Mode
-				const { start, end } = getPlannerDateRange(this.config);
+				const { start, end } = getPlannerDateRange(config);
 				const filled = setNoEventDays(plannerConfig, events, start, end.add(1, 'day'));
 
 				this.events = groupEventsByDay(filled);
 			} catch (error) {
+				if (reqId !== this.requestId) return;
 				console.error(error);
-				this.errorMessage = html`${localize('errors.update_card')}
-					<a
-						href="https://docs.totaldebug.uk/atomic-calendar-revive/overview/faq.html"
-						target="${this.config.linkTarget}"
+				this.errorMessage = html`${localize('errors.update_card', config.language)}
+					<a href="https://docs.totaldebug.uk/atomic-calendar-revive/overview/faq.html" target="${config.linkTarget}"
 						>See Here</a
 					>`;
+			} finally {
+				if (reqId === this.requestId) {
+					this.lastEventsUpdateTime = dayjs();
+					this.isUpdating = false;
+					this.parent.setLoading(false);
+					this.parent.scheduleRender();
+				}
 			}
-
-			this.lastEventsUpdateTime = dayjs();
-			this.isUpdating = false;
-			this.parent.setLoading(false);
-			this.parent.scheduleRender();
 		}
 	}
 

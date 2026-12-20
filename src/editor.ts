@@ -27,6 +27,7 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 	@state() private _helpers?: any;
 	private _initialized = false;
 	private _loadingHelpers = false;
+	private _pendingHelperRetry = false;
 
 	static get styles() {
 		return [
@@ -68,8 +69,12 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 
 	public setConfig(config: atomicCardConfig): void {
 		this._config = { ...defaults, ...config };
-		if (!this._helpers && !this._loadingHelpers) {
-			void this.loadCardHelpers();
+		if (!this._helpers) {
+			if (this._loadingHelpers) {
+				this._pendingHelperRetry = true;
+			} else {
+				void this.loadCardHelpers();
+			}
 		}
 	}
 
@@ -91,8 +96,14 @@ export class AtomicCalendarReviveEditor extends LitElement implements LovelaceCa
 		this._loadingHelpers = true;
 		try {
 			this._helpers = await (window as any).loadCardHelpers();
+		} catch (error) {
+			console.error('Failed to load card helpers:', error);
 		} finally {
 			this._loadingHelpers = false;
+			if (!this._helpers && this._pendingHelperRetry) {
+				this._pendingHelperRetry = false;
+				void this.loadCardHelpers();
+			}
 		}
 	}
 

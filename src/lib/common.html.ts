@@ -280,10 +280,21 @@ export function getCalendarLocationHTML(config: atomicCardConfig, event: EventCl
 }
 
 const URL_ATTRS = new Set(['href', 'src', 'xlink:href', 'formaction', 'action']);
+const SAFE_URL_SCHEMES = new Set(['http', 'https', 'mailto', 'tel']);
 
 export function isUnsafeUrlScheme(value: string): boolean {
-	const normalized = value.trim().toLowerCase();
-	return normalized.startsWith('javascript:') || normalized.startsWith('data:') || normalized.startsWith('vbscript:');
+	const normalized = Array.from(value)
+		.filter((ch) => {
+			const code = ch.charCodeAt(0);
+			return code > 0x20 && code !== 0x7f;
+		})
+		.join('')
+		.toLowerCase();
+	if (normalized.startsWith('javascript:') || normalized.startsWith('data:') || normalized.startsWith('vbscript:')) {
+		return true;
+	}
+	const schemeMatch = normalized.match(/^([a-z][a-z0-9+.-]*):/);
+	return !!schemeMatch && !SAFE_URL_SCHEMES.has(schemeMatch[1]);
 }
 
 /**

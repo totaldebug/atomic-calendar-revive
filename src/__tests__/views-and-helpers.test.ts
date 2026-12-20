@@ -1,3 +1,6 @@
+import dayjs from 'dayjs';
+import isoWeek from 'dayjs/plugin/isoWeek';
+import relativeTime from 'dayjs/plugin/relativeTime';
 import { describe, expect, test, vi } from 'vitest';
 
 import { getDefaultConfig } from '../helpers/get-default-config';
@@ -8,6 +11,9 @@ import { EventView } from '../lib/views/EventView';
 import { PlannerView } from '../lib/views/PlannerView';
 import { HomeAssistant } from '../types/homeassistant';
 import { makeConfig, timedEvent } from './fixtures';
+
+dayjs.extend(isoWeek);
+dayjs.extend(relativeTime);
 
 function makeHost(): ICardHost {
 	return {
@@ -40,16 +46,20 @@ describe('getDefaultConfig', () => {
 });
 
 describe('isUnsafeUrlScheme', () => {
-	test('blocks javascript:, data:, and vbscript: schemes regardless of case or whitespace', () => {
+	test('blocks javascript:, data:, and vbscript: schemes regardless of case, whitespace, or control chars', () => {
 		expect(isUnsafeUrlScheme('javascript:alert(1)')).toBe(true);
 		expect(isUnsafeUrlScheme('  JaVaScRiPt:alert(1)')).toBe(true);
+		expect(isUnsafeUrlScheme('java\tscript:alert(1)')).toBe(true);
+		expect(isUnsafeUrlScheme('java\nscript:alert(1)')).toBe(true);
 		expect(isUnsafeUrlScheme('data:text/html,<script>alert(1)</script>')).toBe(true);
 		expect(isUnsafeUrlScheme('vbscript:msgbox(1)')).toBe(true);
+		expect(isUnsafeUrlScheme('file:///etc/passwd')).toBe(true);
 	});
 
 	test('allows safe schemes and relative URLs', () => {
 		expect(isUnsafeUrlScheme('https://example.com')).toBe(false);
 		expect(isUnsafeUrlScheme('mailto:user@example.com')).toBe(false);
+		expect(isUnsafeUrlScheme('tel:+441234567890')).toBe(false);
 		expect(isUnsafeUrlScheme('/calendar/event')).toBe(false);
 	});
 });
@@ -85,6 +95,41 @@ describe('view hasEvents with empty placeholder days', () => {
 		const cfg = makeConfig({ defaultMode: 'Planner', plannerDaysToShow: 3 });
 
 		await view.update(hass, cfg);
+		expect(view.hasEvents).toBe(false);
+	});
+
+	test('EventView inserts today placeholder when showNoEventsForToday is enabled on an empty calendar', async () => {
+		const view = new EventView(makeHost());
+		const hass = {
+			states: {},
+			callApi: vi.fn().mockResolvedValue([]),
+		} as unknown as HomeAssistant;
+		const cfg = makeConfig({ showNoEventsForToday: true, maxDaysToShow: 7 });
+
+		await view.update(hass, cfg);
+		expect(view.hasEvents).toBe(false);
+		const tpl = view.render();
+		expect(tpl.strings.join('')).toContain('hidden-events');
+	});
+
+	test('EventView discards stale in-flight fetch results when a newer update starts', async () => {
+		const view = new EventView(makeHost());
+		let resolveFirst!: (val: unknown[]) => void;
+		const firstPromise = new Promise<unknown[]>((r) => {
+			resolveFirst = r;
+		});
+		const callApi = vi.fn().mockReturnValueOnce(firstPromise).mockResolvedValueOnce([]);
+		const hass = { states: {}, callApi } as unknown as HomeAssistant;
+
+		const cfg1 = makeConfig({ maxDaysToShow: 7 });
+		const cfg2 = makeConfig({ maxDaysToShow: 14 });
+
+		const p1 = view.update(hass, cfg1);
+		const p2 = view.update(hass, cfg2);
+		await p2;
+		resolveFirst([timedEvent('2026-04-25T10:00:00', '2026-04-25T11:00:00', 'Stale Event')]);
+		await p1;
+
 		expect(view.hasEvents).toBe(false);
 	});
 });
