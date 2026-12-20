@@ -49,42 +49,48 @@ describe('rollup.config.mjs hardening', () => {
 
 		test('fails when a chunk contains unresolved static imports', () => {
 			const plugin = assertSelfContainedBundle();
-			const error = vi.fn();
+			const error = vi.fn((message: string) => {
+				throw new Error(message);
+			});
 
-			plugin.generateBundle.call(
-				{ error },
-				{},
-				{
-					'atomic-calendar-revive.js': {
-						type: 'chunk',
-						imports: ['\0rollupPluginBabelHelpers.js'],
-						dynamicImports: [],
+			expect(() =>
+				plugin.generateBundle.call(
+					{ error },
+					{},
+					{
+						'atomic-calendar-revive.js': {
+							type: 'chunk',
+							imports: ['\0rollupPluginBabelHelpers.js'],
+							dynamicImports: [],
+						},
 					},
-				},
-			);
+				),
+			).toThrow(/rollupPluginBabelHelpers\.js/);
 
 			expect(error).toHaveBeenCalledTimes(1);
-			expect(error.mock.calls[0][0]).toContain('rollupPluginBabelHelpers.js');
 		});
 
 		test('fails when a chunk contains unresolved dynamic imports', () => {
 			const plugin = assertSelfContainedBundle();
-			const error = vi.fn();
+			const error = vi.fn((message: string) => {
+				throw new Error(message);
+			});
 
-			plugin.generateBundle.call(
-				{ error },
-				{},
-				{
-					'atomic-calendar-revive.js': {
-						type: 'chunk',
-						imports: [],
-						dynamicImports: ['some-external-chunk.js'],
+			expect(() =>
+				plugin.generateBundle.call(
+					{ error },
+					{},
+					{
+						'atomic-calendar-revive.js': {
+							type: 'chunk',
+							imports: [],
+							dynamicImports: ['some-external-chunk.js'],
+						},
 					},
-				},
-			);
+				),
+			).toThrow(/some-external-chunk\.js/);
 
 			expect(error).toHaveBeenCalledTimes(1);
-			expect(error.mock.calls[0][0]).toContain('some-external-chunk.js');
 		});
 	});
 });
