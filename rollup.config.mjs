@@ -1,4 +1,3 @@
-import babel from '@rollup/plugin-babel';
 import commonjs from '@rollup/plugin-commonjs';
 import eslint from '@rollup/plugin-eslint';
 import json from '@rollup/plugin-json';
@@ -12,31 +11,24 @@ export const basePlugins = [
 	commonjs(),
 	typescript({ tsconfig: './tsconfig.json', sourceMap: false }),
 	json(),
-	babel({
-		babelHelpers: 'bundled',
-		compact: true,
-		extensions: ['.js', '.ts', '.mjs'],
-		presets: [
-			'@babel/preset-typescript',
-			[
-				'@babel/env',
-				{
-					modules: false,
-					targets: 'iOS 12, > 2.5%, not dead',
-				},
-			],
-		],
-		plugins: [
-			[
-				'@babel/plugin-proposal-decorators',
-				{
-					version: 'legacy',
-				},
-			],
-			'@babel/plugin-transform-template-literals',
-		],
-	}),
 ];
+
+export const assertSelfContainedBundle = () => ({
+	name: 'assert-self-contained-bundle',
+	generateBundle(_options, bundle) {
+		for (const [fileName, output] of Object.entries(bundle)) {
+			if (output.type !== 'chunk') {
+				continue;
+			}
+			const externalImports = [...output.imports, ...output.dynamicImports];
+			if (externalImports.length > 0) {
+				this.error(
+					`Bundle "${fileName}" contains unresolved external imports: ${externalImports.join(', ')}`
+				);
+			}
+		}
+	},
+});
 
 export default {
 	input: ['./src/index.ts'],
@@ -49,13 +41,16 @@ export default {
 	watch: {
 		clearScreen: false,
 	},
-	plugins: [...basePlugins, terser()],
+	plugins: [...basePlugins, terser(), assertSelfContainedBundle()],
 	onwarn: function (warning, handler) {
-        if (warning.code === 'THIS_IS_UNDEFINED') {
-            return;
-        }
+		if (warning.code === 'THIS_IS_UNDEFINED') {
+			return;
+		}
+		if (warning.code === 'UNRESOLVED_IMPORT') {
+			throw new Error(`Unresolved import: ${warning.message}`);
+		}
 
-        // console.warn everything else
-        handler(warning);
-    }
+		// console.warn everything else
+		handler(warning);
+	},
 };

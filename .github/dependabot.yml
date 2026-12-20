@@ -9,10 +9,6 @@ updates:
   labels:
     - type/dependencies
   groups:
-    babel:
-      patterns:
-        - "@babel/*"
-        - "babel-*"
     rollup:
       patterns:
         - "@rollup/*"
@@ -33,8 +29,6 @@ updates:
     dev-dependencies:
       dependency-type: development
       exclude-patterns:
-        - "@babel/*"
-        - "babel-*"
         - "@rollup/*"
         - "rollup"
         - "rollup-plugin-*"
