@@ -37,8 +37,8 @@ importers:
         specifier: 1.11.23
         version: 1.11.23
       home-assistant-js-websocket:
-        specifier: 9.10.0
-        version: 9.10.0
+        specifier: 9.11.0
+        version: 9.11.0
       lit:
         specifier: ^3.3.2
         version: 3.3.3
@@ -2305,8 +2305,8 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
-  home-assistant-js-websocket@9.10.0:
-    resolution: {integrity: sha512-ZKRsTq9PGfggGOzNdP1rHVIa1gBqgtr48LbKP6CoObbwFhdFAnVvKZsZjBv2FTAadF8LTsc5VQ0cu2y7GakrkA==}
+  home-assistant-js-websocket@9.11.0:
+    resolution: {integrity: sha512-LgLG7F44z16VNIjKR83aBcOnOwuCAHI1GXWRjyJRXdM7ZLP0UUtL9iOxx2wiVYFxLEma6FxRGqUvKMGqCsylbw==}
 
   hookified@1.15.1:
     resolution: {integrity: sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==}
@@ -5034,7 +5034,7 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
-  home-assistant-js-websocket@9.10.0: {}
+  home-assistant-js-websocket@9.11.0: {}
 
   hookified@1.15.1: {}
 

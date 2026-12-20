@@ -63,7 +63,7 @@
 		"@mdi/js": "7.4.47",
 		"@webcomponents/webcomponentsjs": "2.8.1",
 		"dayjs": "1.11.23",
-		"home-assistant-js-websocket": "9.10.0",
+		"home-assistant-js-websocket": "9.11.0",
 		"lit": "^3.3.2",
 		"memoize-one": "7.0.0",
 		"npm": "12.2.3",
