@@ -49,43 +49,55 @@ const languages: object = {
 const DEFAULT_LANG = 'en';
 
 function getTranslatedString(key: string, lang: string): string | undefined {
-	try {
-		return key.split('.').reduce((o, i) => (o as Record<string, unknown>)[i], languages[lang]) as string;
-	} catch (error) {
-		console.error(`Error translating key "${key}" in language "${lang}":`, error);
-		return undefined;
-	}
+	const value = key
+		.split('.')
+		.reduce<unknown>(
+			(current, part) =>
+				current && typeof current === 'object' ? (current as Record<string, unknown>)[part] : undefined,
+			languages[lang],
+		);
+	return typeof value === 'string' ? value : undefined;
 }
 
 let languageNotSupportedMessage = false;
 
-// Treat empty strings and the literal string "null"/"undefined" (which can end
-// up persisted in localStorage) as "no language selected" so we fall back to
-// DEFAULT_LANG instead of warning about an unsupported language.
-function normaliseLang(value: string | null | undefined): string | undefined {
+// Treat empty strings, the literal strings "null"/"undefined" and JSON-quoted
+// values (Home Assistant stores selectedLanguage with JSON.stringify, e.g.
+// '"ar"') as a plain language code so they resolve instead of falling back to
+// DEFAULT_LANG or warning about an unsupported language.
+export function normaliseLang(value: string | null | undefined): string | undefined {
 	if (!value) return undefined;
-	const trimmed = value.trim();
+	let trimmed = value.trim();
+	while (
+		trimmed.length >= 2 &&
+		((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'")))
+	) {
+		trimmed = trimmed.slice(1, -1).trim();
+	}
 	if (trimmed === '' || trimmed === 'null' || trimmed === 'undefined') return undefined;
 	return trimmed;
 }
 
-export default function localize(key: string) {
-	const lang =
+export function getActiveLanguage(): string {
+	return (
 		normaliseLang(globalData.language) ??
 		normaliseLang(globalData.hass?.locale?.language) ??
 		normaliseLang(globalData.hass?.language) ??
 		normaliseLang(localStorage.getItem('selectedLanguage')) ??
-		DEFAULT_LANG;
+		DEFAULT_LANG
+	);
+}
+
+export default function localize(key: string) {
+	const lang = getActiveLanguage();
 	if (languages[lang]) {
-		// eslint-disable-next-line no-var
-		var translated = getTranslatedString(key, lang);
-	} else {
-		translated = getTranslatedString(key, DEFAULT_LANG);
-		if (!languageNotSupportedMessage) {
-			console.warn(`Language "${lang}" not supported by Atomic Calendar, request it ${FEATURE_REQUEST}`);
-			languageNotSupportedMessage = true;
-		}
+		return getTranslatedString(key, lang) ?? getTranslatedString(key, DEFAULT_LANG) ?? key;
 	}
 
+	const translated = getTranslatedString(key, DEFAULT_LANG);
+	if (!languageNotSupportedMessage) {
+		console.warn(`Language "${lang}" not supported by Atomic Calendar, request it ${FEATURE_REQUEST}`);
+		languageNotSupportedMessage = true;
+	}
 	return translated ?? key;
 }
