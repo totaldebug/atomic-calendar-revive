@@ -3,10 +3,10 @@ import { TemplateResult, html } from 'lit';
 
 import localize from '../../localize/localize';
 import { atomicCardConfig } from '../../types/config';
-import { computeEntityName } from '../entity-name';
 import { HomeAssistant } from '../../types/homeassistant';
 import { ICardHost } from '../card-host.interface';
 import { getTitleHTML, setNoEventDays } from '../common.html';
+import { computeEntityName } from '../entity-name';
 import EventClass from '../event.class';
 import { fetchPlannerEvents, getPlannerDateRange, groupEventsByDay } from '../pipeline';
 import { ICalendarView } from '../view.interface';

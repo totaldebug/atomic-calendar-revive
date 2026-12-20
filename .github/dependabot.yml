@@ -5,7 +5,7 @@ updates:
   schedule:
     interval: weekly
   open-pull-requests-limit: 10
-  target-branch: beta
+  target-branch: main
   labels:
     - type/dependencies
   groups:
@@ -30,13 +30,6 @@ updates:
         - "lit"
         - "@lit/*"
         - "@lit-labs/*"
-    semantic-release:
-      patterns:
-        - "semantic-release"
-        - "@semantic-release/*"
-        - "conventional-changelog-*"
-        - "commitizen"
-        - "cz-conventional-changelog"
     dev-dependencies:
       dependency-type: development
       exclude-patterns:
@@ -50,11 +43,6 @@ updates:
         - "@eslint/*"
         - "@typescript-eslint/*"
         - "typescript-eslint"
-        - "semantic-release"
-        - "@semantic-release/*"
-        - "conventional-changelog-*"
-        - "commitizen"
-        - "cz-conventional-changelog"
     production-dependencies:
       dependency-type: production
       exclude-patterns:
@@ -69,7 +57,7 @@ updates:
   directory: "/"
   schedule:
     interval: weekly
-  target-branch: beta
+  target-branch: main
   labels:
     - type/dependencies
   groups:

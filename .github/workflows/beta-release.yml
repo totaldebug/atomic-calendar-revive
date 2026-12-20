@@ -1,0 +1,106 @@
+name: Beta Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional version override (e.g. 10.4.0-beta.4). Leave blank to auto-calculate.'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  beta-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Resolve beta version
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          PR_TITLE=$(gh pr list --base main --label "autorelease: pending" --state open --json title --jq '.[0].title // ""')
+          export PR_TITLE
+          node <<'EOF'
+          const { execFileSync } = require('node:child_process');
+          const fs = require('node:fs');
+
+          const input = (process.env.INPUT_VERSION || '').trim().replace(/^v/, '');
+          let version;
+
+          if (input) {
+            if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(input)) {
+              throw new Error(`Invalid semver version: ${input}`);
+            }
+            version = input;
+          } else {
+            const prMatch = (process.env.PR_TITLE || '').match(/(\d+\.\d+\.\d+)/);
+            let baseVersion;
+            if (prMatch) {
+              baseVersion = prMatch[1];
+            } else {
+              const manifest = JSON.parse(fs.readFileSync('.release-please-manifest.json', 'utf8'));
+              const [major, minor, patch] = manifest['.'].split('.').map(Number);
+              baseVersion = `${major}.${minor}.${patch + 1}`;
+            }
+
+            const rawTags = execFileSync('git', ['tag', '--list', `v${baseVersion}-beta.*`], { encoding: 'utf8' });
+            const maxBeta = rawTags
+              .split('\n')
+              .map((t) => {
+                const m = t.trim().match(/-beta\.(\d+)$/);
+                return m ? Number(m[1]) : 0;
+              })
+              .reduce((a, b) => Math.max(a, b), 0);
+
+            version = `${baseVersion}-beta.${maxBeta + 1}`;
+          }
+
+          const tag = `v${version}`;
+          const existing = execFileSync('git', ['tag', '--list', tag], { encoding: 'utf8' }).trim();
+          if (existing) {
+            throw new Error(`Tag ${tag} already exists`);
+          }
+
+          // Stamp package.json in the runner workspace so CARD_VERSION in the bundle matches this beta.
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          pkg.version = version;
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, '\t') + '\n');
+
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\ntag=${tag}\n`);
+          console.log(`Resolved beta release: ${tag}`);
+          EOF
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build bundle
+        run: pnpm run build
+
+      - name: Create GitHub pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" \
+            dist/atomic-calendar-revive.js \
+            --prerelease \
+            --target "${{ github.sha }}" \
+            --title "${{ steps.version.outputs.tag }}" \
+            --generate-notes
