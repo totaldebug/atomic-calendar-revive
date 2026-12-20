@@ -13,7 +13,7 @@ export const basePlugins = [
 	typescript({ tsconfig: './tsconfig.json', sourceMap: false }),
 	json(),
 	babel({
-		babelHelpers: 'bundled',
+		babelHelpers: 'inline',
 		compact: true,
 		extensions: ['.js', '.ts', '.mjs'],
 		presets: [
