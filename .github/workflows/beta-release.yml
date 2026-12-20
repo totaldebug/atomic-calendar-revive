@@ -104,3 +104,22 @@ jobs:
             --target "${{ github.sha }}" \
             --title "${{ steps.version.outputs.tag }}" \
             --generate-notes
+
+      - name: Write workflow summary
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          SHORT_SHA="${SHA:0:7}"
+          RELEASE_URL="https://github.com/${REPO}/releases/tag/${TAG}"
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ## Beta Release Published
+
+          | Field | Value |
+          | --- | --- |
+          | **Version** | \`${VERSION}\` |
+          | **Tag** | [\`${TAG}\`](${RELEASE_URL}) |
+          | **Commit** | \`${SHORT_SHA}\` |
+          EOF
