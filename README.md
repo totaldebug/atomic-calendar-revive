@@ -121,12 +121,18 @@ Please keep in mind, these screenshots show a basic configuration, this card all
 
 | Card Version | HA Version | Notes |
 | --- | --- | --- |
+| v11.0.0 | 2022.6 Upwards | Requires an ES2021-compatible browser (Safari 14.1+ / iOS 14.5+, Chrome 85+, Firefox 79+). Support for iOS 12 has been dropped. |
 | v7.0.0 | 2022.6 Upwards |  |
 | v6.0.0 | 2021.11 Upwards | Progress bar will not work on older HA Versions |
 | v5.0.0 - v5.2.2 | 2021.6 to 2021.10.x | May work on older HA Versions but `hoursFormat` option will need to be manually set. |
 | v4.1.1 | 0.117 Upwards |
 
 Home Assistant 2022.5 will not work with the card you must upgrade to 2022.6
+
+### Browser Support
+
+Starting with v11.0.0, Atomic Calendar Revive targets ES2021 and no longer supports iOS 12 or older legacy browsers.
+An ES2021-compatible browser is required (Safari 14.1+ / iOS 14.5+, Chrome 85+, Edge 85+, or Firefox 79+).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
