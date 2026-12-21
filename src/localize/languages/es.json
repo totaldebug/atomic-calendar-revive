@@ -89,7 +89,9 @@
 			"showAllDayHours": "¿Mostrar texto de evento de todo el día?",
 			"hoursOnSameLine": "¿Mostrar horas en la línea de evento?",
 			"eventDateFormat": "Formato de fecha del evento",
-			"showTodayTomorrow": "¿Mostrar etiquetas Hoy/Mañana?"
+			"showTodayTomorrow": "¿Mostrar etiquetas Hoy/Mañana?",
+			"weatherEntity": "Entidad del tiempo para la previsión diaria",
+			"showWeatherPrecipitation": "¿Mostrar probabilidad de lluvia?"
 		}
 	},
 	"calendar": {

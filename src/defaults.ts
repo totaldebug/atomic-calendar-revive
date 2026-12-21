@@ -30,6 +30,7 @@ export default {
 	showPrivate: true, // show private events
 	showHiddenText: true, //show the hidden events text
 	showCalendarName: false,
+	showWeatherPrecipitation: false, // show the precipitation probability next to the daily forecast (needs weatherEntity)
 
 	// color and font settings
 	nameColor: 'var(--primary-text-color)', // Card Name color

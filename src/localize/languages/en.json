@@ -89,7 +89,9 @@
 			"showAllDayHours": "Show All Day event text",
 			"hoursOnSameLine": "Show hours on the event line",
 			"eventDateFormat": "Event date format",
-			"showTodayTomorrow": "Show Today/Tomorrow labels?"
+			"showTodayTomorrow": "Show Today/Tomorrow labels?",
+			"weatherEntity": "Weather entity for the daily forecast",
+			"showWeatherPrecipitation": "Show precipitation probability"
 		}
 	},
 	"calendar": {
