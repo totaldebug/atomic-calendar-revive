@@ -68,6 +68,10 @@ export const styles: CSSResultGroup = css`
 		display: flex;
 		flex-direction: row;
 	}
+	/* Fixed date column, so events line up whatever the width of each forecast */
+	.single-event-container.with-weather {
+		grid-template-columns: 8em minmax(0, 1fr);
+	}
 	.event-date-weather {
 		display: flex;
 		flex-direction: column;

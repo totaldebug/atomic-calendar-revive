@@ -233,6 +233,7 @@ export class EventView implements ICalendarView {
 				const dayClassTodayEvent = event.startTimeToShow.isSame(now, 'day') ? `current-day` : ``;
 				const compactMode = this.config.compactMode ? `compact` : ``;
 				const hideDate = this.config.showEventDate ? `` : `hide-date`;
+				const withWeather = this.config.weatherEntity && this.config.showEventDate ? `with-weather` : ``;
 
 				// Show the daily forecast under the date of the first event of each day
 				const dayForecast =
@@ -247,7 +248,7 @@ export class EventView implements ICalendarView {
 							</div>`
 						: html``;
 				return html`<div
-					class="single-event-container ${compactMode} ${dayWrap} ${hideDate}"
+					class="single-event-container ${compactMode} ${dayWrap} ${hideDate} ${withWeather}"
 					style="${lastEventStyle}"
 					@click="${(e: Event) =>
 						handleAction(
