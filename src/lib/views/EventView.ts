@@ -18,11 +18,15 @@ import {
 import EventClass from '../event.class';
 import { FailedEvent, fetchEventModeEvents, groupEventsByDay } from '../pipeline';
 import { ICalendarView } from '../view.interface';
+import { ForecastByDay, dayKey, fetchDailyForecast, getWeatherHTML } from '../weather';
 
 export class EventView implements ICalendarView {
 	private events: EventClass[][] = [];
 	private hiddenEvents: number = 0;
 	private failedEvents: FailedEvent[] = [];
+	private forecast: ForecastByDay = new Map();
+	private forecastEntity: string | undefined;
+	private forecastRequestId: number = 0;
 	private lastEventsUpdateTime: dayjs.Dayjs | null = null;
 	private errorMessage: TemplateResult | null = null;
 	private isUpdating: boolean = false;
@@ -53,6 +57,7 @@ export class EventView implements ICalendarView {
 			this.hiddenEvents = 0;
 			this.errorMessage = null;
 			this.isUpdating = true;
+			void this.updateForecast(config, hass);
 			try {
 				const { events, hidden, failed } = await fetchEventModeEvents(config, hass);
 				if (reqId !== this.requestId) return;
@@ -227,16 +232,22 @@ export class EventView implements ICalendarView {
 				const dayClassTodayEvent = event.startTimeToShow.isSame(now, 'day') ? `current-day` : ``;
 				const compactMode = this.config.compactMode ? `compact` : ``;
 				const hideDate = this.config.showEventDate ? `` : `hide-date`;
+				const withWeather = this.config.weatherEntity && this.config.showEventDate ? `with-weather` : ``;
+
+				// Show the daily forecast under the date of the first event of each day
+				const dayForecast =
+					this.config.weatherEntity && i === 0 ? this.forecast.get(dayKey(event.startTimeToShow)) : undefined;
+				const weatherHTML = dayForecast ? getWeatherHTML(this.config, dayForecast) : null;
 
 				const eventLeft =
 					this.config.showEventDate === true
 						? html`<div class="event-left ${dayClassTodayEvent}">
 								<!--Show the event date, see eventDateFormat-->
-								${eventDate}
+								${weatherHTML ? html`<div class="event-date-weather">${eventDate} ${weatherHTML}</div>` : eventDate}
 							</div>`
 						: html``;
 				return html`<div
-					class="single-event-container ${compactMode} ${dayWrap} ${hideDate}"
+					class="single-event-container ${compactMode} ${dayWrap} ${hideDate} ${withWeather}"
 					style="${lastEventStyle}"
 					@click="${(e: Event) =>
 						handleAction(
@@ -268,6 +279,28 @@ export class EventView implements ICalendarView {
 				: ''
 			: '';
 		return html`${htmlDays} <span class="hidden-events">${eventnotice}</span>`;
+	}
+
+	/** Loads the forecast on its own, so a slow or failing weather entity never holds back the events. */
+	private async updateForecast(config: atomicCardConfig, hass: HomeAssistant): Promise<void> {
+		const reqId = ++this.forecastRequestId;
+		const entityId = config.weatherEntity;
+		if (entityId !== this.forecastEntity) {
+			this.forecast = new Map();
+			this.forecastEntity = entityId;
+		}
+		if (!entityId) {
+			return;
+		}
+		try {
+			const forecast = await fetchDailyForecast(hass, entityId);
+			if (reqId !== this.forecastRequestId) return;
+			this.forecast = forecast;
+			this.parent.scheduleRender();
+		} catch (error) {
+			// Keep the last forecast of this entity, if there is one
+			console.warn(`atomic-calendar-revive: could not load the forecast for ${entityId}`, error);
+		}
 	}
 
 	private getHoursHTML(config: atomicCardConfig, event: EventClass, today: dayjs.Dayjs) {

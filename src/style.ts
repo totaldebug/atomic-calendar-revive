@@ -68,6 +68,38 @@ export const styles: CSSResultGroup = css`
 		display: flex;
 		flex-direction: row;
 	}
+	/* Fixed date column, so events line up whatever the width of each forecast */
+	.single-event-container.with-weather {
+		grid-template-columns: 8em minmax(0, 1fr);
+	}
+	.event-date-weather {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+	.event-weather {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		font-size: 90%;
+		white-space: nowrap;
+	}
+	.event-weather > * {
+		margin-right: 4px;
+	}
+	.event-weather > :last-child {
+		margin-right: 0;
+	}
+	.event-weather-icon {
+		--mdc-icon-size: 18px;
+	}
+	.event-weather-high {
+		font-weight: 500;
+	}
+	.event-weather-low,
+	.event-weather-precipitation {
+		opacity: 0.7;
+	}
 	.event-date-day,
 	.event-date-month,
 	.event-date-week-day {

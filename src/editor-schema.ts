@@ -60,6 +60,16 @@ export function getEventSchema() {
 		{ name: 'showHiddenText', label: localize('event.fields.showHiddenText'), selector: { boolean: {} } },
 		{ name: 'showCalendarName', label: localize('event.fields.showCalendarName'), selector: { boolean: {} } },
 		{ name: 'showWeekNumber', label: localize('event.fields.showWeekNumber'), selector: { boolean: {} } },
+		{
+			name: 'weatherEntity',
+			label: localize('event.fields.weatherEntity'),
+			selector: { entity: { domain: 'weather' } },
+		},
+		{
+			name: 'showWeatherPrecipitation',
+			label: localize('event.fields.showWeatherPrecipitation'),
+			selector: { boolean: {} },
+		},
 		{ name: 'showEventDate', label: localize('event.fields.showEventDate'), selector: { boolean: {} } },
 		{ name: 'showDatePerEvent', label: localize('event.fields.showDatePerEvent'), selector: { boolean: {} } },
 		{ name: 'showTimeRemaining', label: localize('event.fields.showTimeRemaining'), selector: { boolean: {} } },

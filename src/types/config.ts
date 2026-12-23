@@ -122,6 +122,8 @@ export interface atomicCardConfig {
 	showTimeRemaining?: boolean;
 	showAllDayHours?: boolean;
 	showCalendarName?: boolean;
+	weatherEntity?: string;
+	showWeatherPrecipitation?: boolean;
 
 	// Planner Mode Settings
 	plannerDaysToShow?: number;
