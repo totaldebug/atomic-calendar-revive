@@ -1,8 +1,13 @@
 import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone';
+import utc from 'dayjs/plugin/utc';
 import { TemplateResult, html } from 'lit';
 
 import { atomicCardConfig } from '../types/config';
 import { HomeAssistant } from '../types/homeassistant';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 export interface DailyForecast {
 	condition?: string;
@@ -11,7 +16,7 @@ export interface DailyForecast {
 	precipitation_probability?: number;
 }
 
-/** Daily forecasts keyed by local calendar day (`YYYY-MM-DD`). */
+/** Daily forecasts keyed by calendar day (`YYYY-MM-DD`). */
 export type ForecastByDay = Map<string, DailyForecast>;
 
 interface ForecastItem extends DailyForecast {
@@ -48,18 +53,24 @@ export function dayKey(date: dayjs.Dayjs): string {
 	return date.format('YYYY-MM-DD');
 }
 
+/** The calendar day a forecast is for, in Home Assistant's time zone whatever the time zone of the browser. */
+function forecastDayKey(datetime: string, timeZone: string | undefined): string | undefined {
+	const date = dayjs(datetime);
+	if (!date.isValid()) return undefined;
+	const hasOffset = /T.*(Z|[+-]\d{2}:?\d{2})$/i.test(datetime);
+	return dayKey(hasOffset && timeZone ? date.tz(timeZone) : date);
+}
+
 /**
- * Turns the forecast list returned by `weather.get_forecasts` into a map keyed by local day.
+ * Turns the forecast list returned by `weather.get_forecasts` into a map keyed by calendar day.
  * When a provider returns more than one entry for the same day, the first one wins.
  */
-export function groupForecastByDay(items: ForecastItem[] | undefined): ForecastByDay {
+export function groupForecastByDay(items: ForecastItem[] | undefined, timeZone?: string): ForecastByDay {
 	const byDay: ForecastByDay = new Map();
 	for (const item of items ?? []) {
 		if (!item || !item.datetime) continue;
-		const date = dayjs(item.datetime);
-		if (!date.isValid()) continue;
-		const key = dayKey(date);
-		if (byDay.has(key)) continue;
+		const key = forecastDayKey(item.datetime, timeZone);
+		if (!key || byDay.has(key)) continue;
 		byDay.set(key, {
 			condition: item.condition,
 			temperature: item.temperature,
@@ -80,7 +91,7 @@ export async function fetchDailyForecast(hass: HomeAssistant, entityId: string):
 		target: { entity_id: entityId },
 		return_response: true,
 	});
-	return groupForecastByDay(result?.response?.[entityId]?.forecast);
+	return groupForecastByDay(result?.response?.[entityId]?.forecast, hass.config?.time_zone);
 }
 
 function formatTemp(value: number | undefined): string {

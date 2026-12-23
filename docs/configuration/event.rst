@@ -35,6 +35,9 @@ The card reads the forecast with the ``weather.get_forecasts`` action, so any we
 forecast works. Combine it with ``showNoEventDays: true`` to get a fixed list of days, each with its forecast,
 whether or not it has events.
 
+This needs Home Assistant 2023.9 or later. The forecast is part of the date column, so it is not shown when
+``showEventDate`` is ``false``.
+
 .. code-block:: yaml
 
     type: custom:atomic-calendar-revive

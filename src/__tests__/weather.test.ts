@@ -8,7 +8,7 @@ import { ICardHost } from '../lib/card-host.interface';
 import { EventView } from '../lib/views/EventView';
 import { fetchDailyForecast, getWeatherHTML, getWeatherIcon, groupForecastByDay } from '../lib/weather';
 import { HomeAssistant } from '../types/homeassistant';
-import { makeConfig } from './fixtures';
+import { makeConfig, timedEvent } from './fixtures';
 
 dayjs.extend(isoWeek);
 dayjs.extend(relativeTime);
@@ -29,6 +29,17 @@ function makeHost(): ICardHost {
 		setLoading: vi.fn(),
 		scheduleRender: vi.fn(),
 		openEventDetail: vi.fn(),
+	};
+}
+
+/** Lets the forecast request, which the view does not wait for, settle. */
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function forecastResponse(entityId: string, condition: string) {
+	return {
+		response: {
+			[entityId]: { forecast: [{ datetime: dayjs().hour(12).format(), condition, temperature: 12, templow: 2 }] },
+		},
 	};
 }
 
@@ -56,6 +67,19 @@ describe('groupForecastByDay', () => {
 		expect(byDay.size).toBe(2);
 		expect(byDay.get('2026-12-21')?.condition).toBe('sunny');
 		expect(byDay.get('2026-12-22')?.temperature).toBe(10);
+	});
+
+	test('uses the time zone of Home Assistant to find the day of a timestamp with an offset', () => {
+		// Midnight in Madrid, sent as UTC and as local time
+		for (const datetime of ['2026-12-22T23:00:00+00:00', '2026-12-23T00:00:00+01:00']) {
+			const byDay = groupForecastByDay([{ datetime, condition: 'sunny' }], 'Europe/Madrid');
+			expect([...byDay.keys()]).toEqual(['2026-12-23']);
+		}
+	});
+
+	test('keeps the written day of a timestamp without an offset', () => {
+		const byDay = groupForecastByDay([{ datetime: '2026-12-23T00:00:00' }], 'Pacific/Auckland');
+		expect([...byDay.keys()]).toEqual(['2026-12-23']);
 	});
 
 	test('ignores entries without a valid datetime and tolerates a missing list', () => {
@@ -119,6 +143,8 @@ describe('getWeatherHTML', () => {
 });
 
 describe('EventView with weatherEntity', () => {
+	const todayEvent = () => timedEvent(dayjs().startOf('day').format(), dayjs().endOf('day').format(), 'Dentist');
+
 	test('does not request a forecast when weatherEntity is not set', async () => {
 		const callWS = vi.fn();
 		const hass = { states: {}, callApi: vi.fn().mockResolvedValue([]), callWS } as unknown as HomeAssistant;
@@ -145,6 +171,7 @@ describe('EventView with weatherEntity', () => {
 		const view = new EventView(makeHost());
 
 		await view.update(hass, makeConfig({ showNoEventDays: true, maxDaysToShow: 3, weatherEntity: 'weather.home' }));
+		await flushPromises();
 		const out = flatten(view.render());
 
 		expect(out).toContain('event-date-weather');
@@ -156,15 +183,44 @@ describe('EventView with weatherEntity', () => {
 	test('still shows events when the forecast request fails', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 		const callWS = vi.fn().mockRejectedValue(new Error('entity not found'));
-		const hass = { states: {}, callApi: vi.fn().mockResolvedValue([]), callWS } as unknown as HomeAssistant;
+		const hass = { states: {}, callApi: vi.fn().mockResolvedValue([todayEvent()]), callWS } as unknown as HomeAssistant;
 		const view = new EventView(makeHost());
 
-		await view.update(hass, makeConfig({ showNoEventDays: true, maxDaysToShow: 3, weatherEntity: 'weather.missing' }));
+		await view.update(hass, makeConfig({ maxDaysToShow: 3, weatherEntity: 'weather.missing' }));
+		await flushPromises();
 		const out = flatten(view.render());
 
 		expect(warn).toHaveBeenCalled();
 		expect(out).not.toContain('event-date-weather');
-		expect(out).toContain('event-left');
+		expect(out).toContain('Dentist');
 		warn.mockRestore();
+	});
+
+	test('shows events and stops loading while the forecast is still pending', async () => {
+		const callWS = vi.fn().mockReturnValue(new Promise(() => undefined));
+		const hass = { states: {}, callApi: vi.fn().mockResolvedValue([todayEvent()]), callWS } as unknown as HomeAssistant;
+		const host = makeHost();
+		const view = new EventView(host);
+
+		await view.update(hass, makeConfig({ maxDaysToShow: 3, weatherEntity: 'weather.slow' }));
+
+		expect(host.setLoading).toHaveBeenLastCalledWith(false);
+		expect(flatten(view.render())).toContain('Dentist');
+	});
+
+	test('drops the forecast of the previous entity as soon as weatherEntity changes', async () => {
+		const callWS = vi
+			.fn()
+			.mockResolvedValueOnce(forecastResponse('weather.first', 'sunny'))
+			.mockReturnValueOnce(new Promise(() => undefined));
+		const hass = { states: {}, callApi: vi.fn().mockResolvedValue([]), callWS } as unknown as HomeAssistant;
+		const view = new EventView(makeHost());
+
+		await view.update(hass, makeConfig({ showNoEventDays: true, weatherEntity: 'weather.first' }));
+		await flushPromises();
+		expect(flatten(view.render())).toContain('mdi:weather-sunny');
+
+		await view.update(hass, makeConfig({ showNoEventDays: true, weatherEntity: 'weather.second' }));
+		expect(flatten(view.render())).not.toContain('event-date-weather');
 	});
 });
