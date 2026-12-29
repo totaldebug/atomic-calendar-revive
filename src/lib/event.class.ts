@@ -360,7 +360,7 @@ export default class EventClass {
 	}
 
 	get location() {
-		return this.rawEvent.location ? this.rawEvent.location.split(' ').join('+') : '';
+		return this.rawEvent.location || '';
 	}
 
 	get address() {

@@ -55,6 +55,20 @@ describe('processEvents: filters', () => {
 		expect(events.map((e: { title: string }) => e.title)).toEqual(['Important: A']);
 	});
 
+	test.each([
+		['blocklistLocation', ['Party']],
+		['allowlistLocation', ['Meeting']],
+	])('%s matches a location with spaces', (option, expected) => {
+		const cfg = makeConfig({ maxDaysToShow: 7 });
+		const entity = { ...ENTITY, [option]: '^Main Office' };
+		const raw = [
+			timedEvent('2026-04-25T14:00:00', '2026-04-25T15:00:00', 'Meeting', { entity, location: 'Main Office, Room 5' }),
+			timedEvent('2026-04-25T16:00:00', '2026-04-25T17:00:00', 'Party', { entity, location: 'Town Hall' }),
+		];
+		const [events] = processEvents(raw, cfg, 'Event');
+		expect(events.map((e: { title: string }) => e.title)).toEqual(expected);
+	});
+
 	// #1599: allowlist needs to match the original summary even when
 	// titleReplace strips the matched prefix from the display title.
 	test('allowlist matches rawTitle, then titleReplace strips for display', () => {
