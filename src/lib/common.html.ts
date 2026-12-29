@@ -240,6 +240,16 @@ export function entityTitleStyle(entityConfig: { fontSize?: string | number; fon
 }
 
 /**
+ * Get the link for an event location: a location that is already a link is used
+ * as it is, anything else becomes a Google Maps search for the whole text
+ * @param location location text of the event
+ * @returns url to open
+ */
+export function getLocationUrl(location: string): string {
+	return location.startsWith('http') ? location : `https://maps.google.com/?${new URLSearchParams({ q: location })}`;
+}
+
+/**
  * generate Event Location link HTML
  * @param config card configuration
  * @param event event to get location from
@@ -251,9 +261,7 @@ export function getLocationHTML(config: atomicCardConfig, event: EventClass) {
 	} else if (config.disableLocationLink) {
 		return html`<ha-icon class="event-location-icon" icon="mdi:map-marker"></ha-icon>&nbsp;${event.address}`;
 	} else {
-		const loc: string = event.location;
-		const location: string = loc.startsWith('http') ? loc : 'https://maps.google.com/?q=' + loc;
-		return html`<a href=${location} target="${config.linkTarget}" class="location-link">
+		return html`<a href=${getLocationUrl(event.location)} target="${config.linkTarget}" class="location-link">
 			<ha-icon class="event-location-icon" icon="mdi:map-marker"> </ha-icon>&nbsp;${event.address}
 		</a>`;
 	}
@@ -269,10 +277,8 @@ export function getCalendarLocationHTML(config: atomicCardConfig, event: EventCl
 	if (!event.location || !config.showLocation || config.disableCalLocationLink) {
 		return html``;
 	} else {
-		const loc: string = event.location;
-		const location: string = loc.startsWith('http') ? loc : 'https://maps.google.com/?q=' + loc;
 		return html`
-			<a href=${location} target="${config.linkTarget}" class="location-link">
+			<a href=${getLocationUrl(event.location)} target="${config.linkTarget}" class="location-link">
 				<ha-icon class="event-location-icon" icon="mdi:map-marker"></ha-icon>&nbsp;
 			</a>
 		`;
